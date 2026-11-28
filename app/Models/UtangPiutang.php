@@ -3,15 +3,18 @@
 namespace App\Models;
 
 use App\Filament\Forms\KomponenNominal;
+use App\Filament\Forms\SelectKasDanSumberDana;
 use App\Models\Scopes\UserScope;
 use App\Models\SumberDana;
 use App\Observers\UtangPiutangObserver;
+use App\Services\UtangPiutangSaldoService;
 use Database\Factories\UtangPiutangFactory;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 // use Filament\Support\Enums\MaxWidth; // Removed for Filament v5
 use Filament\Actions\DeleteAction;
 use App\Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -23,6 +26,7 @@ use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Filament\Notifications\Notification;
 
 #[ScopedBy([UserScope::class])]
 #[ObservedBy([UtangPiutangObserver::class])]
@@ -81,7 +85,16 @@ class UtangPiutang extends Model
             DeleteAction::make()
                 ->label('Hapus')
                 ->icon('heroicon-o-trash')
-                ->tooltip('Hapus'),
+                ->tooltip('Hapus')
+                ->action(function (Model $record) {
+                    // Pembalikan dampak saldo seluruh detail dilakukan sebelum data dihapus.
+                    app(UtangPiutangSaldoService::class)->hapusInduk($record);
+
+                    Notification::make()
+                        ->title('Berhasil menghapus data')
+                        ->success()
+                        ->send();
+                }),
         ];
     }
 
@@ -120,6 +133,10 @@ class UtangPiutang extends Model
 
             TextColumn::make('deskripsi')->wrap(),
 
+            TextColumn::make('sumberDana.nama_dompet')
+                ->label('Sumber Dana')
+                ->placeholder('-'),
+
             TextColumn::make('nominal')
                 ->numeric()
                 ->prefix('Rp '),
@@ -136,10 +153,39 @@ class UtangPiutang extends Model
         ];
     }
 
+    /**
+     * Opsi Sumber Dana yang boleh dipilih pengguna pada form Utang/Piutang.
+     */
+    public static function opsiSumberDana(): array
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return [];
+        }
+
+        return SumberDana::query()
+            ->aktif()
+            ->where('user_id', $user->id)
+            ->get()
+            ->filter(fn (SumberDana $sumberDana): bool => $user->dapatMengelolaTransaksiPadaSumberDana($sumberDana))
+            ->pluck('nama_dompet', 'id')
+            ->all();
+    }
+
     public static function formSchema()
     {
         return [
             TextInput::make('kepada')->required(),
+
+            SelectKasDanSumberDana::terapkan(
+                Select::make('sumber_dana_id')
+                    ->label('Sumber Dana')
+                    ->options(fn (): array => static::opsiSumberDana())
+                    ->default(fn () => auth()->user()?->idSumberDanaUtama())
+                    ->required()
+                    ->native(false)
+            ),
             KomponenNominal::terapkan(
                 TextInput::make('nominal')
                     ->required()
@@ -184,13 +230,17 @@ class UtangPiutang extends Model
                 })
                 ->after(function ($record, Action $action) {
                     $data = $action->getRawData();
-                    UtangPiutangDetail::create([
+
+                    $detail = UtangPiutangDetail::create([
                         'utang_piutang_id' => $record->id,
                         'nominal' => KomponenNominal::bersihkanKeInteger($data['nominal']),
                         'tipe' => 'tambah',
                         'deskripsi' => $data['deskripsi'] ?? '',
+                        'sumber_dana_id' => $record->sumber_dana_id,
                         'created_at' => $record->created_at,
                     ]);
+
+                    app(UtangPiutangSaldoService::class)->terapkanDetail($detail);
                 })
                 ->modalWidth('md'),
         ];

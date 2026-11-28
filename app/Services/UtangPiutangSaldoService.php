@@ -156,6 +156,7 @@ class UtangPiutangSaldoService
      */
     public function dampak(UtangPiutangDetail $detail): int
     {
+        $detail->loadMissing('utang_piutang');
         $tipeInduk = $detail->utang_piutang?->tipe;
 
         if (! in_array($tipeInduk, ['utang', 'piutang'], true)) {

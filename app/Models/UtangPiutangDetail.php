@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use App\Filament\Forms\KomponenNominal;
+use App\Filament\Forms\SelectKasDanSumberDana;
 use App\Models\UtangPiutang;
+use App\Services\UtangPiutangSaldoService;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use App\Filament\Forms\Components\DateTimePicker;
@@ -61,6 +64,14 @@ class UtangPiutangDetail extends Model
                     ->placeholder('Contoh: 50.000')
             ),
 
+            SelectKasDanSumberDana::terapkan(
+                Select::make('sumber_dana_id')
+                    ->label('Sumber Dana')
+                    ->options(fn (): array => UtangPiutang::opsiSumberDana())
+                    ->required()
+                    ->native(false)
+            ),
+
             TextInput::make('deskripsi'),
 
             DateTimePicker::make('created_at')
@@ -80,12 +91,14 @@ class UtangPiutangDetail extends Model
         $data['tipe'] = $tipe;
         $data['nominal'] = KomponenNominal::bersihkanKeInteger($data['nominal']);
 
-        self::create($data);
+        // Terapkan dampak saldo melalui service agar satu jalur perubahan saldo.
+        app(UtangPiutangSaldoService::class)->terapkanDetail(self::create($data));
+
         $text = $tipe == 'tambah' ? 'Berhasil tambah piutang' : 'Berhasil bayar piutang';
 
         return Notification::make()
             ->title($text)
             ->success()
-            ->send();;
+            ->send();
     }
 }

@@ -19,12 +19,21 @@ function createUtangDetailTestData(User $user, string $kepada, int $nominal = 10
         'tipe' => 'utang',
     ]);
 
-    UtangPiutangDetail::factory()->create([
+    // Jadikan satu-satunya default agar lolos aturan dapat mengelola transaksi.
+    \App\Models\SumberDana::where('user_id', $user->id)
+        ->where('id', '!=', $utang->sumber_dana_id)
+        ->update(['is_default' => false]);
+    $utang->sumberDana->update(['is_default' => true]);
+
+    $detail = UtangPiutangDetail::factory()->create([
         'utang_piutang_id' => $utang->id,
         'nominal' => $nominal,
         'tipe' => 'tambah',
         'created_at' => now(),
     ]);
+
+    // Detail awal dianggap sudah tersinkron dengan saldo sebelum aksi diuji.
+    app(\App\Services\UtangPiutangSaldoService::class)->terapkanDetail($detail);
 
     return $utang;
 }
@@ -37,11 +46,15 @@ test('utang detail - tabel action ubah detail berhasil', function () {
 
     $detail = UtangPiutangDetail::where('utang_piutang_id', $utang->id)->first();
 
+    // Posisi saldo sebelum aksi setelah detail awal tersinkron.
+    $saldoSebelum = \App\Models\SumberDana::find($detail->sumber_dana_id)->saldo;
+
     Livewire::actingAs($user)
         ->test(UtangDetail::class, ['record' => $utang->code])
         ->assertSuccessful()
         ->callTableAction('ubah', $detail, data: [
             'nominal' => 150000,
+            'sumber_dana_id' => $detail->sumber_dana_id,
             'created_at' => now()->format('Y-m-d H:i:s'),
             'deskripsi' => 'Detail utang updated',
         ])
@@ -49,6 +62,8 @@ test('utang detail - tabel action ubah detail berhasil', function () {
 
     $detail->refresh();
     $this->assertEquals(150000, $detail->nominal);
+    // Utang bertambah 50.000 karena nominal naik dari 100.000 ke 150.000.
+    $this->assertEquals($saldoSebelum + 50000, \App\Models\SumberDana::find($detail->sumber_dana_id)->saldo);
 })->group('utang-detail-action');
 
 // --- Table Row Action: delete detail (DeleteAction::make() defaults to name 'delete') ---
@@ -58,6 +73,7 @@ test('utang detail - tabel action delete detail berhasil', function () {
     $utang = createUtangDetailTestData($user, 'Detail Dihapus', 100000);
 
     $detail = UtangPiutangDetail::where('utang_piutang_id', $utang->id)->first();
+    $sumberDanaId = $detail->sumber_dana_id;
 
     Livewire::actingAs($user)
         ->test(UtangDetail::class, ['record' => $utang->code])
@@ -65,6 +81,9 @@ test('utang detail - tabel action delete detail berhasil', function () {
         ->callTableAction('delete', $detail);
 
     $this->assertDatabaseMissing('utang_piutang_detail', ['id' => $detail->id]);
+    // Dampak saldo detail terbalik sempurna setelah penghapusan.
+    // Saldo kembali ke kondisi sebelum detail awal diterapkan, yaitu nol pada fixture ini.
+    $this->assertEquals(0, \App\Models\SumberDana::find($sumberDanaId)->saldo);
 })->group('utang-detail-action');
 
 // --- Title and subheading ---
@@ -133,11 +152,15 @@ test('utang detail - tabel action tambah menambahkan detail', function () {
     $user = User::notAdmin()->inRandomOrder()->first();
     $utang = createUtangDetailTestData($user, 'Tambah Detail', 100000);
 
+    $sumberDanaId = $utang->sumber_dana_id;
+    $saldoSebelum = \App\Models\SumberDana::find($sumberDanaId)->saldo;
+
     Livewire::actingAs($user)
         ->test(UtangDetail::class, ['record' => $utang->code])
         ->assertSuccessful()
         ->callTableAction('tambah', data: [
             'nominal' => 50000,
+            'sumber_dana_id' => $sumberDanaId,
             'deskripsi' => 'Tambah lagi',
             'created_at' => now()->format('Y-m-d H:i:s'),
         ])
@@ -147,18 +170,42 @@ test('utang detail - tabel action tambah menambahkan detail', function () {
         'utang_piutang_id' => $utang->id,
         'nominal' => 50000,
         'tipe' => 'tambah',
+        'sumber_dana_id' => $sumberDanaId,
     ]);
+
+    // Utang baru menambah saldo Sumber Dana sebesar nominalnya.
+    $this->assertEquals($saldoSebelum + 50000, \App\Models\SumberDana::find($sumberDanaId)->saldo);
+})->group('utang-detail-action');
+
+test('utang detail - tabel action tambah menolak tanpa sumber dana', function () {
+    $user = User::notAdmin()->inRandomOrder()->first();
+    $utang = createUtangDetailTestData($user, 'Tanpa Sumber Dana', 100000);
+
+    Livewire::actingAs($user)
+        ->test(UtangDetail::class, ['record' => $utang->code])
+        ->assertSuccessful()
+        ->callTableAction('tambah', data: [
+            'nominal' => 50000,
+            'sumber_dana_id' => null,
+            'deskripsi' => 'Tanpa sumber dana',
+            'created_at' => now()->format('Y-m-d H:i:s'),
+        ])
+        ->assertHasTableActionErrors(['sumber_dana_id']);
 })->group('utang-detail-action');
 
 test('utang detail - tabel action kurang mencatat pembayaran', function () {
     $user = User::notAdmin()->inRandomOrder()->first();
     $utang = createUtangDetailTestData($user, 'Bayar Utang', 200000);
 
+    $sumberDanaId = $utang->sumber_dana_id;
+    $saldoSebelum = \App\Models\SumberDana::find($sumberDanaId)->saldo;
+
     Livewire::actingAs($user)
         ->test(UtangDetail::class, ['record' => $utang->code])
         ->assertSuccessful()
         ->callTableAction('kurang', data: [
             'nominal' => 75000,
+            'sumber_dana_id' => $sumberDanaId,
             'deskripsi' => 'Bayar sebagian utang',
             'created_at' => now()->format('Y-m-d H:i:s'),
         ])
@@ -168,5 +215,9 @@ test('utang detail - tabel action kurang mencatat pembayaran', function () {
         'utang_piutang_id' => $utang->id,
         'nominal' => 75000,
         'tipe' => 'kurang',
+        'sumber_dana_id' => $sumberDanaId,
     ]);
+
+    // Pembayaran utang mengurangi saldo Sumber Dana.
+    $this->assertEquals($saldoSebelum - 75000, \App\Models\SumberDana::find($sumberDanaId)->saldo);
 })->group('utang-detail-action');

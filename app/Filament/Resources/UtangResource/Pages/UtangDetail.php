@@ -3,15 +3,18 @@
 namespace App\Filament\Resources\UtangResource\Pages;
 
 use App\Filament\Forms\KomponenNominal;
+use App\Filament\Forms\SelectKasDanSumberDana;
 use App\Filament\Resources\UtangResource;
 use App\Filament\Widgets\UtangPiutangDetailOverview;
 use App\Models\UtangPiutang;
 use App\Models\UtangPiutangDetail as DataModel;
 use App\Models\UtangPiutangDetail as ModelsUtangPiutangDetail;
+use App\Services\UtangPiutangSaldoService;
 use Filament\Actions\Action;
 use Filament\Actions\Action as ActionsAction;
 use Filament\Actions\DeleteAction;
 use App\Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -78,6 +81,7 @@ class UtangDetail extends Page implements HasTable
             ActionsAction::make('ubah')
                 ->fillForm(fn (): array => [
                     'kepada' => $utang->kepada,
+                    'sumber_dana_id' => $utang->sumber_dana_id,
                     'created_at' => $utang->created_at,
                     'jatuh_tempo' => $utang->tempo ? true : false,
                     'tempo' => $utang->tempo,
@@ -89,14 +93,18 @@ class UtangDetail extends Page implements HasTable
                 ->action(function ($data) use ($utang_detail, $utang): void {
                     DB::transaction(function () use ($data, $utang_detail, $utang) {
                         $utang->kepada = $data['kepada'];
+                        $utang->sumber_dana_id = $data['sumber_dana_id'];
                         $utang->created_at = $data['created_at'];
                         $utang->tempo = $data['tempo'] ?? null;
                         $utang->deskripsi = $data['deskripsi'];
                         $utang->save();
 
-                        $utang_detail->nominal = \App\Filament\Forms\KomponenNominal::bersihkanKeInteger($data['nominal']);
-                        $utang_detail->created_at = $data['created_at'];
-                        $utang_detail->save();
+                        // Saldo ikut disesuaikan bila nominal atau Sumber Dana berubah.
+                        app(UtangPiutangSaldoService::class)->ubahDetail($utang_detail, [
+                            'nominal' => KomponenNominal::bersihkanKeInteger($data['nominal']),
+                            'created_at' => $data['created_at'],
+                            'sumber_dana_id' => $data['sumber_dana_id'],
+                        ], auth()->user());
 
                         Notification::make()
                             ->title('Berhasil mengubah data')
@@ -110,7 +118,8 @@ class UtangDetail extends Page implements HasTable
                 ->requiresConfirmation()
                 ->action(function () {
                     $tipe = $this->parent->tipe;
-                    $this->parent->delete();
+                    // Pembalikan dampak saldo seluruh detail dilakukan sebelum data dihapus.
+                    app(UtangPiutangSaldoService::class)->hapusInduk($this->parent);
                     redirect(url('/app/'.$tipe.'s'));
                     Notification::make()
                         ->title('Berhasil menghapus data')
@@ -197,6 +206,7 @@ class UtangDetail extends Page implements HasTable
                     ->fillForm(fn ($record): array => [
                         'created_at' => $record->created_at,
                         'nominal' => $record->nominal,
+                        'sumber_dana_id' => $record->sumber_dana_id,
                         'deskripsi' => $record->deskripsi,
                     ])
                     ->form([
@@ -205,6 +215,14 @@ class UtangDetail extends Page implements HasTable
                                 ->required()
                                 ->minValue(1)
                                 ->placeholder('Contoh: 500.000')
+                        ),
+
+                        SelectKasDanSumberDana::terapkan(
+                            Select::make('sumber_dana_id')
+                                ->label('Sumber Dana')
+                                ->options(fn (): array => UtangPiutang::opsiSumberDana())
+                                ->required()
+                                ->native(false)
                         ),
 
                         DatePicker::make('created_at')
@@ -217,10 +235,13 @@ class UtangDetail extends Page implements HasTable
                         Textarea::make('deskripsi'),
                     ])
                     ->action(function ($record, $data) {
-                        $record->nominal = KomponenNominal::bersihkanKeInteger($data['nominal']);
-                        $record->created_at = $data['created_at'];
-                        $record->deskripsi = $data['deskripsi'];
-                        $record->save();
+                        // Saldo lama dibalikkan lalu dampak baru diterapkan.
+                        app(UtangPiutangSaldoService::class)->ubahDetail($record, [
+                            'nominal' => KomponenNominal::bersihkanKeInteger($data['nominal']),
+                            'created_at' => $data['created_at'],
+                            'sumber_dana_id' => $data['sumber_dana_id'],
+                            'deskripsi' => $data['deskripsi'],
+                        ], auth()->user());
 
                         if ($record->id == $this->parent->utang_piutang_detail->first()->id) {
                             $this->parent->created_at = $data['created_at'];
@@ -237,6 +258,15 @@ class UtangDetail extends Page implements HasTable
                 DeleteAction::make()
                     ->hiddenLabel()
                     ->tooltip('Hapus')
+                    ->action(function ($record) {
+                        // Pembalikan saldo dilakukan sebelum detail dihapus.
+                        app(UtangPiutangSaldoService::class)->hapusDetail($record);
+
+                        Notification::make()
+                            ->title('Berhasil menghapus data')
+                            ->success()
+                            ->send();
+                    })
                     ->hidden(auth()->user()->isAdmin()),
             ])
             ->columns([
@@ -260,6 +290,10 @@ class UtangDetail extends Page implements HasTable
                 TextColumn::make('nominal')
                     ->numeric()
                     ->prefix('Rp '),
+
+                TextColumn::make('sumberDana.nama_dompet')
+                    ->label('Sumber Dana')
+                    ->placeholder('-'),
 
                 TextColumn::make('deskripsi')->wrap(),
 
