@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Filament\Forms\KomponenNominal;
 use App\Models\Scopes\UserScope;
+use App\Models\SumberDana;
 use App\Observers\UtangPiutangObserver;
 use Database\Factories\UtangPiutangFactory;
 use Filament\Actions\Action;
@@ -34,9 +35,30 @@ class UtangPiutang extends Model
 
     protected $table = 'utang_piutang';
 
+    protected static function booted(): void
+    {
+        // Lengkapi Sumber Dana default pengguna bila belum diisi.
+        static::creating(function (UtangPiutang $utangPiutang): void {
+            if ($utangPiutang->sumber_dana_id) {
+                return;
+            }
+
+            $utangPiutang->sumber_dana_id = SumberDana::withoutGlobalScopes()
+                ->where('user_id', $utangPiutang->user_id)
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->value('id');
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function sumberDana()
+    {
+        return $this->belongsTo(SumberDana::class, 'sumber_dana_id');
     }
 
     public function utang_piutang_detail()

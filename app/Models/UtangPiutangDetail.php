@@ -17,9 +17,28 @@ class UtangPiutangDetail extends Model
     protected $guarded = [];
     protected $table = 'utang_piutang_detail';
 
+    protected static function booted(): void
+    {
+        // Sumber Dana detail mengikuti induk bila tidak dipilih pengguna.
+        static::creating(function (UtangPiutangDetail $detail): void {
+            if ($detail->sumber_dana_id) {
+                return;
+            }
+
+            $detail->sumber_dana_id = UtangPiutang::withoutGlobalScopes()
+                ->whereKey($detail->utang_piutang_id)
+                ->value('sumber_dana_id');
+        });
+    }
+
     public function utang_piutang()
     {
         return $this->belongsTo(UtangPiutang::class);
+    }
+
+    public function sumberDana()
+    {
+        return $this->belongsTo(SumberDana::class, 'sumber_dana_id');
     }
 
     public function scopeKurang($query)
