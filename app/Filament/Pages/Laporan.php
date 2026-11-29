@@ -136,12 +136,13 @@ class Laporan extends Page
         [$mulai, $selesai] = $this->rentangTanggal();
         $query = $this->queryTransaksi();
         $transaksiPeriode = (clone $query)
-            ->with(['kategori:id,nama', 'buku_kas:id,nama_buku', 'dompet' => fn ($query) => $query->withTrashed()])
+            ->with(['kategori:id,nama', 'buku_kas:id,nama_buku', 'dompet' => fn ($query) => $query->withTrashed(), 'utangPiutangDetail.utang_piutang'])
             ->whereBetween('tanggal', [$mulai, $selesai])
             ->orderBy('tanggal')
             ->get();
 
-        $transaksiArusKas = $transaksiPeriode->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet');
+        // Representasi Utang/Piutang tampil sebagai rincian, bukan arus kas kedua.
+        $transaksiArusKas = $transaksiPeriode->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo);
         $pemasukan = $transaksiArusKas->whereIn('jenis', ['Pemasukan', 'Transfer Pemasukan'])->sum('nominal');
         $pengeluaran = $transaksiArusKas->whereIn('jenis', ['Pengeluaran', 'Transfer Pengeluaran'])->sum('nominal');
         $saldoSekarang = $this->dompetId !== 'semua'
@@ -245,9 +246,11 @@ class Laporan extends Page
 
     private function perubahanSaldo(Collection $transaksi): int
     {
-        return (int) $transaksi->sum(fn (Transaksi $item) => in_array($item->jenis, ['Pemasukan', 'Transfer Pemasukan'], true)
-            ? $item->nominal
-            : -$item->nominal);
+        return (int) $transaksi
+            ->reject(fn (Transaksi $item): bool => ! $item->pengaruhi_saldo)
+            ->sum(fn (Transaksi $item) => in_array($item->jenis, ['Pemasukan', 'Transfer Pemasukan'], true)
+                ? $item->nominal
+                : -$item->nominal);
     }
 
     /** @return array<int, array{nama: string, nominal: int, warna: string, persen: float}> */
@@ -259,7 +262,7 @@ class Laporan extends Page
         $warna = $jenis === 'Pemasukan'
             ? ['#4f8f72', '#79aa91', '#a4c7b4', '#d0e3d8', '#2f6f53']
             : ['#be5b62', '#d47b80', '#e4a1a5', '#f0c5c7', '#9e4149'];
-        $ringkasan = $transaksi->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet')
+        $ringkasan = $transaksi->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo)
             ->whereIn('jenis', $jenisYangDipilih)
             ->groupBy(fn (Transaksi $item): string => $item->namaKategoriLaporan())
             ->map(fn (Collection $items, string $nama) => ['nama' => $nama, 'nominal' => (int) $items->sum('nominal')])
@@ -282,7 +285,7 @@ class Laporan extends Page
             : ['Pengeluaran', 'Transfer Pengeluaran'];
 
         return $transaksi
-            ->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet')
+            ->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo)
             ->whereIn('jenis', $jenisYangDipilih)
             ->groupBy(fn (Transaksi $item): string => $item->namaKategoriLaporan())
             ->map(fn (Collection $items, string $nama): array => [
@@ -348,7 +351,7 @@ class Laporan extends Page
                 CarbonImmutable::parse($transaksi->tanggal)->format('d/m/Y H:i'),
                 $transaksi->buku_kas?->nama_buku ?? '-',
                 $transaksi->labelDompetUntuk(auth()->user()),
-                $transaksi->jenis,
+                $transaksi->labelAktivitas() ?? $transaksi->jenis,
                 $transaksi->namaKategoriLaporan(),
                 $transaksi->deskripsi ?? '',
                 $transaksi->nominal,

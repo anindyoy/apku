@@ -21,12 +21,15 @@ use Illuminate\Validation\ValidationException;
  */
 class UtangPiutangSaldoService
 {
+    public function __construct(private readonly UtangPiutangTransaksiService $representasi) {}
+
     public function terapkanDetail(UtangPiutangDetail $detail): void
     {
         $detail->loadMissing('utang_piutang');
 
         DB::transaction(function () use ($detail): void {
             $this->sesuaikan($detail, $this->dampak($detail));
+            $this->representasi->sinkronkan($detail);
         });
     }
 
@@ -54,6 +57,7 @@ class UtangPiutangSaldoService
 
             $dampakBaru = $this->dampak($detail->refresh());
             $this->sesuaikan($detail, $dampakBaru);
+            $this->representasi->sinkronkan($detail);
 
             return $detail;
         });
@@ -73,6 +77,7 @@ class UtangPiutangSaldoService
 
             $detail->loadMissing('utang_piutang');
             $this->sesuaikan($detail, -$this->dampak($detail));
+            $this->representasi->hapusUntukDetail($detail);
 
             $detail->delete();
         });
@@ -102,8 +107,19 @@ class UtangPiutangSaldoService
                 $this->sesuaikan($detail, -$this->dampak($detail));
             }
 
+            $this->representasi->hapusUntukInduk($induk);
             $induk->utang_piutang_detail()->delete();
             $induk->delete();
+        });
+    }
+
+    /**
+     * Perbarui keterangan representasi setelah data induk diubah.
+     */
+    public function perbaruiInduk(UtangPiutang $utangPiutang): void
+    {
+        DB::transaction(function () use ($utangPiutang): void {
+            $this->representasi->perbaruiInduk($utangPiutang);
         });
     }
 

@@ -44,6 +44,35 @@ class UtangPiutangDetail extends Model
         return $this->belongsTo(SumberDana::class, 'sumber_dana_id');
     }
 
+    public function transaksiRepresentasi()
+    {
+        return $this->hasOne(Transaksi::class, 'utang_piutang_detail_id');
+    }
+
+    /** Kelompok sumber aktivitas untuk filter daftar Transaksi. */
+    public function tipeAktivitas(): ?string
+    {
+        $this->loadMissing('utang_piutang');
+
+        return in_array($this->utang_piutang?->tipe, ['utang', 'piutang'], true)
+            ? $this->utang_piutang->tipe
+            : null;
+    }
+
+    /** Empat label aktivitas yang tampil pada daftar Transaksi. */
+    public function labelAktivitas(): string
+    {
+        $tipeInduk = $this->tipeAktivitas();
+
+        return match (true) {
+            $tipeInduk === 'utang' && $this->tipe === 'tambah' => 'Utang',
+            $tipeInduk === 'utang' && $this->tipe === 'kurang' => 'Pembayaran Utang',
+            $tipeInduk === 'piutang' && $this->tipe === 'tambah' => 'Piutang',
+            $tipeInduk === 'piutang' && $this->tipe === 'kurang' => 'Pembayaran Piutang',
+            default => 'Utang/Piutang',
+        };
+    }
+
     public function scopeKurang($query)
     {
         return $query->whereTipe('kurang');

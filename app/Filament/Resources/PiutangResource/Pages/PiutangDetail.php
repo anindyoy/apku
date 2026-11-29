@@ -91,6 +91,9 @@ class PiutangDetail extends Page implements HasTable
                             'sumber_dana_id' => $data['sumber_dana_id'],
                         ], auth()->user());
 
+                        // Seluruh representasi mengikuti nama pihak pada data induk.
+                        app(UtangPiutangSaldoService::class)->perbaruiInduk($parent);
+
                         Notification::make()
                             ->title('Berhasil mengubah data')
                             ->success()

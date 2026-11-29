@@ -1,7 +1,8 @@
 @php
     $record = $getRecord();
-    $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer);
+    $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record);
     $kategori = \App\Filament\Resources\TransaksiResource::getKategoriLabel($record);
+    $jenis = $record->labelAktivitas() ?? $record->jenis;
 
     $saldoKasAkhir = $record->saldo;
     $saldoSumberDanaAkhir = $record->saldo_dompet;
@@ -15,7 +16,7 @@
     <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
             <div class="text-sm font-semibold leading-5 text-gray-900 dark:text-white">
-                {{ $record->jenis }}
+                {{ $jenis }}
             </div>
 
             <div class="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">

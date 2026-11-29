@@ -17,6 +17,11 @@ class TransaksiObserver implements ShouldHandleEventsAfterCommit
     /** Menangani event pembuatan transaksi. */
     public function created(Transaksi $transaksi): void
     {
+        // Riwayat tanpa dampak saldo tidak boleh mengubah saldo dari jalur mana pun.
+        if (! $transaksi->pengaruhi_saldo) {
+            return;
+        }
+
         $kas = $transaksi->buku_kas;
         $sumberDana = $transaksi->sumberDana;
         $dampak = in_array($transaksi->jenis, ['Pengeluaran', 'Transfer Pengeluaran'])
@@ -39,6 +44,10 @@ class TransaksiObserver implements ShouldHandleEventsAfterCommit
     /** Menangani event perubahan transaksi. */
     public function updated(Transaksi $transaksi): void
     {
+        if (! $transaksi->pengaruhi_saldo) {
+            return;
+        }
+
         if (in_array($transaksi->jenis, ['Pengeluaran', 'Pemasukan']) && $transaksi->isDirty('nominal')) {
             $kas = $transaksi->buku_kas;
             // Sesuaikan saldo untuk transaksi selain transfer.
@@ -71,6 +80,10 @@ class TransaksiObserver implements ShouldHandleEventsAfterCommit
     /** Menangani event penghapusan transaksi. */
     public function deleted(Transaksi $transaksi): void
     {
+        if (! $transaksi->pengaruhi_saldo) {
+            return;
+        }
+
         $sumberDana = $transaksi->sumberDana;
 
         if (! $sumberDana) {

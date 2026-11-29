@@ -52,7 +52,7 @@ class TransaksiResource extends Resource
             ->searchPlaceholder('Cari deskripsi...')
             ->paginated([10, 25, 50])
             ->columns(static::transactionColumns())
-            ->recordClasses(fn (Transaksi $record): string => 'transaction-record transaction-record--'.static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer))
+            ->recordClasses(fn (Transaksi $record): string => 'transaction-record transaction-record--'.static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))
             ->defaultSort('tanggal', 'desc')
             ->recordUrl(null)
             ->recordAction('edit')
@@ -71,6 +71,7 @@ class TransaksiResource extends Resource
         };
 
         return $query->select('transaksi.*')
+            ->with(['utangPiutangDetail.utang_piutang'])
             ->selectRaw('(SELECT saldo FROM buku_kas WHERE buku_kas.id = transaksi.buku_kas_id) - '.$dampakBerikutnya('buku_kas_id').' AS saldo')
             // Alias tetap saldo_dompet agar riwayat saldo kompatibel dengan test dan tampilan lama.
             ->selectRaw('(SELECT saldo FROM sumber_dana WHERE sumber_dana.id = transaksi.sumber_dana_id) - '.$dampakBerikutnya('sumber_dana_id').' AS saldo_dompet');
@@ -99,6 +100,7 @@ class TransaksiResource extends Resource
                 ->form(Transaksi::form())
                 ->fillForm(fn (Transaksi $record): array => Transaksi::dataFormUbah($record))
                 ->hidden(fn ($record): bool => auth()->user()->isAdmin()
+                    || $record->adalahRepresentasiUtangPiutang()
                     || filled($record->audit_saldo_dompet_detail_id)
                     || $record->user_id !== auth()->id()
                     || ! auth()->user()->dapatMengelolaTransaksiPada($record->buku_kas)
@@ -108,6 +110,7 @@ class TransaksiResource extends Resource
             DeleteAction::make()
                 ->color('danger')
                 ->hidden(fn ($record): bool => auth()->user()->isAdmin()
+                    || $record->adalahRepresentasiUtangPiutang()
                     || filled($record->audit_saldo_dompet_detail_id)
                     || $record->user_id !== auth()->id()
                     || ! auth()->user()->dapatMengelolaTransaksiPada($record->buku_kas)
@@ -122,6 +125,13 @@ class TransaksiResource extends Resource
         if ($user->isAdmin()) {
             return null;
         }
+        if ($record->adalahRepresentasiUtangPiutang()) {
+            return [
+                'label' => 'Aktivitas Utang/Piutang',
+                'description' => 'Catatan ini dibuat dari menu Utang atau Piutang. Perubahan dilakukan pada halaman detail Utang/Piutang terkait.',
+            ];
+        }
+
         if (filled($record->audit_saldo_dompet_detail_id)) {
             return ['label' => 'Transaksi penyesuaian saldo', 'description' => 'Transaksi penyesuaian saldo tidak dapat diubah atau dihapus langsung. Lakukan pencocokan saldo baru untuk mengoreksi saldo.'];
         }
@@ -167,54 +177,63 @@ class TransaksiResource extends Resource
             IconColumn::make('jenis')
                 ->visibleFrom('md')
                 ->label('Tipe')
+                ->getStateUsing(fn (Transaksi $record): string => $record->labelAktivitas() ?? $record->jenis)
                 ->tooltip(fn ($state) => $state)
-                ->icon(fn (string $state): string => match ($state) {
+                ->icon(fn (mixed $state, Transaksi $record): string => match ($record->labelAktivitas() ?? $state) {
+                    'Utang' => 'heroicon-o-arrow-down-on-square',
+                    'Pembayaran Utang' => 'heroicon-o-arrow-up-on-square',
+                    'Piutang' => 'heroicon-o-arrow-up-on-square',
+                    'Pembayaran Piutang' => 'heroicon-o-arrow-down-on-square',
                     'Pemasukan' => 'heroicon-o-arrow-down-on-square',
                     'Pengeluaran' => 'heroicon-o-arrow-up-on-square',
-                    'Transfer Pemasukan' => 'heroicon-o-arrow-path-rounded-square',
-                    'Transfer Pengeluaran' => 'heroicon-o-arrow-path-rounded-square',
+                    'Transfer Pemasukan', 'Transfer Pengeluaran' => 'heroicon-o-arrow-path-rounded-square',
+                    default => 'heroicon-o-question-mark-circle',
                 })
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
             TextColumn::make('tanggal')
                 ->visibleFrom('md')
                 ->formatStateUsing(fn ($state) => new \Illuminate\Support\HtmlString(e(date('d M Y', strtotime($state))).'<br>'.e(date('H:i', strtotime($state)))))
                 ->wrap()
                 ->description(fn (Transaksi $record): ?string => static::keteranganPencatat($record))
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
             TextColumn::make('buku_kas.nama_buku')
                 ->visibleFrom('md')
                 ->label('Kas')
                 ->getStateUsing(fn (Transaksi $record): string => str_starts_with($record->jenis, 'Transfer') ? '—' : ($record->buku_kas?->nama_buku ?? '—'))
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
             TextColumn::make('sumber_dana')
                 ->visibleFrom('md')
                 ->label('Sumber dana')
                 ->getStateUsing(fn (Transaksi $record): string => $record->tipe_transfer === 'dompet' ? '—' : (str_starts_with($record->jenis, 'Transfer') ? '—' : $record->labelSumberDanaUntuk(auth()->user())))
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
             TextColumn::make('kategori')
                 ->visibleFrom('md')
                 ->label('Kategori / rincian')
                 ->getStateUsing(fn (Transaksi $record) => static::rincianDesktop($record))
                 ->searchable(query: function (Builder $query, string $search): Builder {
-                    return $query
-                        ->where('deskripsi', 'like', "%{$search}%");
+                    return $query->where(function (Builder $query) use ($search): void {
+                        $query->where('deskripsi', 'like', "%{$search}%")
+                            ->orWhereHas('utangPiutangDetail.utang_piutang', fn (Builder $query): Builder => $query
+                                ->where('kepada', 'like', "%{$search}%")
+                                ->orWhere('deskripsi', 'like', "%{$search}%"));
+                    });
                 })
                 ->description(
                     fn ($record) => $record->deskripsi
                         ? ('Deskripsi: '.$record->deskripsi) : ''
                 )
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer))
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))
                 ->wrap(),
 
             TextColumn::make('nominal')
                 ->visibleFrom('md')
                 ->alignEnd()
                 ->formatStateUsing(fn ($state, Transaksi $record): string => match ($record->jenis) { 'Pemasukan' => '+ ', 'Pengeluaran' => '− ', default => '' }.'Rp '.number_format((float) $state, 0, ',', '.'))
-                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer))
+                ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))
                 ->description(function (Transaksi $record, $livewire): ?string {
                     $saldo = [];
 
@@ -251,8 +270,20 @@ class TransaksiResource extends Resource
         return ($asal?->nama_buku ?? '—').' → '.($tujuan?->nama_buku ?? '—');
     }
 
-    public static function getWarnaTipeTransaksi(string $jenis, ?string $tipeTransfer = null): string
+    public static function getWarnaTipeTransaksi(string $jenis, ?string $tipeTransfer = null, ?Transaksi $record = null): string
     {
+        $labelAktivitas = $record?->labelAktivitas();
+
+        if ($labelAktivitas !== null) {
+            return match ($labelAktivitas) {
+                'Utang' => 'info',
+                'Pembayaran Utang' => 'warning',
+                'Piutang' => 'danger',
+                'Pembayaran Piutang' => 'success',
+                default => 'gray',
+            };
+        }
+
         return match ($jenis) {
             'Pemasukan' => 'success',
             'Pengeluaran' => 'danger',
@@ -263,6 +294,10 @@ class TransaksiResource extends Resource
 
     public static function getKategoriLabel(Transaksi $transaksi): ?string
     {
+        if ($transaksi->adalahRepresentasiUtangPiutang()) {
+            return $transaksi->labelAktivitas() ?? 'Utang/Piutang';
+        }
+
         $label = match ($transaksi->jenis) {
             'Transfer Pemasukan' => $transaksi->tipe_transfer === 'dompet'
                 ? 'Transfer masuk sumber dana'

@@ -78,6 +78,32 @@ class Transaksi extends Model
         return $this->hasMany(self::class, 'transfer_code', 'transfer_code');
     }
 
+    public function utangPiutangDetail()
+    {
+        return $this->belongsTo(UtangPiutangDetail::class, 'utang_piutang_detail_id');
+    }
+
+    public function adalahRepresentasiUtangPiutang(): bool
+    {
+        return filled($this->utang_piutang_detail_id);
+    }
+
+    /** Label aktivitas Utang/Piutang, atau null untuk transaksi biasa. */
+    public function labelAktivitas(): ?string
+    {
+        return $this->adalahRepresentasiUtangPiutang()
+            ? $this->utangPiutangDetail?->labelAktivitas()
+            : null;
+    }
+
+    /** Kelompok sumber aktivitas untuk filter daftar Transaksi. */
+    public function tipeAktivitasUtangPiutang(): ?string
+    {
+        return $this->adalahRepresentasiUtangPiutang()
+            ? $this->utangPiutangDetail?->tipeAktivitas()
+            : null;
+    }
+
     public function sumberDanaTujuan()
     {
         return $this->belongsTo(SumberDana::class, 'sumber_dana_id_tujuan')->withTrashed();
@@ -135,6 +161,10 @@ class Transaksi extends Model
     /** Nama kelompok kategori untuk laporan dan ekspor. */
     public function namaKategoriLaporan(): string
     {
+        if ($this->adalahRepresentasiUtangPiutang()) {
+            return $this->labelAktivitas() ?? 'Utang/Piutang';
+        }
+
         if (str_starts_with((string) $this->jenis, 'Transfer')) {
             return 'Transfer';
         }

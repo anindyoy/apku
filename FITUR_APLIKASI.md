@@ -31,7 +31,9 @@ Aturan bisnis dan pemrosesan data aplikasi.
 - Legenda di atas tabel Transaksi menjelaskan ikon dan warna: Pengeluaran merah, Pemasukan hijau, Transfer antar kas biru, dan Transfer antar sumber dana kuning. Legenda mendukung mode terang/gelap dan membungkus pada layar sempit.
 - Form transaksi menyediakan pembuatan kategori langsung dari pilihan Kategori untuk semua pengguna non-admin; kategori otomatis terhubung ke kas yang dipilih dan tipe awal mengikuti jenis transaksi.
 - Pengguna Premium aktif dapat membuat kas dan sumber dana dari pilihan pada form transaksi. Kas baru dimulai dengan saldo nol dan seluruh kategori milik pemilik kas otomatis dihubungkan; sumber dana baru dimulai dengan saldo nol. Opsi ini tetap mematuhi kuota akun dan validasi nama unik.
-- Transaksi baru memengaruhi saldo secara default. Transfer kas hanya memengaruhi saldo kas asal dan tujuan, sedangkan sumber dana pencatatannya tidak berubah; pengecualian tanpa dampak saldo tersedia untuk import riwayat.
+- Transaksi baru memengaruhi saldo secara default. Transfer kas hanya memengaruhi saldo kas asal dan tujuan, sedangkan Sumber Dana pencatatannya tidak berubah; pengecualian tanpa dampak saldo tersedia untuk import riwayat.
+- Aktivitas Utang/Piutang tampil pada daftar Transaksi melalui satu record representasi per detail. Label dan warnanya membedakan Utang, Pembayaran Utang, Piutang, dan Pembayaran Piutang dari Pemasukan/Pengeluaran biasa. Record representasi memakai `pengaruhi_saldo = false`, tidak menyediakan aksi Ubah/Hapus transaksi biasa, dan perubahannya tetap dilakukan dari menu Utang atau Piutang.
+- Filter sumber aktivitas (semua, transaksi biasa, Utang, Piutang), filter Sumber Dana, serta pencarian nama pihak tersedia pada daftar Transaksi. Ekspor laporan menampilkan label aktivitas pada rincian tanpa menjadikan representasi dampak saldo kedua dalam ringkasan arus kas.
 - Mengubah dan menghapus transaksi sesuai hak akses.
 - Baris transaksi yang dapat dikelola membuka modal Ubah saat diklik; aksi Ubah pada baris tetap tersedia.
 - Pada mode terang, latar baris pada daftar Transaksi, Pencarian Transaksi, dan transaksi terbaru di Dashboard dibedakan menurut tipe: pemasukan hijau, pengeluaran merah, transfer kas biru, dan transfer sumber dana kuning; teks data hitam. Pada mode gelap, latar baris bergantian hitam dan abu-abu, sedangkan teks mengikuti warna tipe transaksi.
@@ -133,10 +135,12 @@ Aturan bisnis dan pemrosesan data aplikasi.
 
 ### 8. Utang dan piutang
 
-- Menyimpan nama pihak terkait, nominal awal, tanggal pencatatan, dan tanggal jatuh tempo opsional.
+- Menyimpan nama pihak terkait, Sumber Dana wajib, nominal awal, tanggal pencatatan, dan tanggal jatuh tempo opsional.
 - Daftar Utang dan Piutang tampil sebagai kartu pada mobile dan tabel pada desktop. Padding vertikal isi kartu dibuat rapat agar lebih padat. Setiap kartu memuat status, tanggal, pembaruan terakhir, pihak terkait, jatuh tempo jika tersedia, deskripsi, nominal tersisa, serta aksi Detail dan Hapus.
-- Menambah nominal utang/piutang atau mencatat pembayaran.
-- Mengubah atau menghapus catatan dan detail riwayat.
+- Menambah nominal utang/piutang atau mencatat pembayaran. Utang menambah saldo Sumber Dana, pembayaran Utang menguranginya, Piutang menguranginya, dan penerimaan pembayaran Piutang menambahnya.
+- Sumber Dana pada data induk menjadi default untuk detail baru. Sumber Dana yang dipilih pada detail menjadi sumber kebenaran dampak saldo; mengubah Sumber Dana detail membalik dampak lama dan menerapkan dampak baru dalam satu transaksi.
+- Mengubah atau menghapus catatan dan detail riwayat membalik dampak saldo lama. Penghapusan induk menghapus seluruh detail beserta dampak saldonya secara atomik.
+- Setiap detail memiliki satu record transaksi representasi pada daftar Transaksi. Perubahan nama pihak, nominal, tanggal, deskripsi, atau Sumber Dana memperbarui record yang sama tanpa duplikasi; penghapusan detail atau induk menghapus representasinya. Representasi tidak mengubah saldo karena saldo hanya diubah oleh `UtangPiutangSaldoService`.
 
 ### 9. Hak akses dan tipe akun
 
@@ -317,6 +321,8 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 - Aksi tabel **Detail** dan **Hapus** pada daftar utang dan piutang ditampilkan dengan ikon beserta label teks.
 - Menampilkan total utang atau piutang dan status selesai/belum selesai.
 - Halaman detail berisi riwayat penambahan dan pembayaran.
+- Riwayat Utang/Piutang juga tampil pada daftar Transaksi dengan empat label aktivitas dan warna yang membedakannya dari transaksi biasa. Panel Filter transaksi menyediakan pilihan sumber aktivitas, dan pencarian menemukan nama pihak terkait.
+- Baris representasi hanya menampilkan informasi akses; Ubah dan Hapus transaksi biasa disembunyikan agar perubahan tetap melalui validasi Utang/Piutang.
 - Menampilkan saldo tersisa secara berjalan pada setiap riwayat.
 - Pencarian berdasarkan nama pihak terkait.
 
@@ -390,7 +396,7 @@ Fitur berikut hanya tersedia untuk admin:
 
 ### 15. Skema database
 
-- Ringkasan ini mencerminkan hasil akhir seluruh migrasi pada `database/migrations` per 17 November 2026. Migrasi tetap menjadi sumber kebenaran; perbarui bagian ini setiap ada migrasi baru, diubah, atau dihapus.
+- Ringkasan ini mencerminkan hasil akhir seluruh migrasi pada `database/migrations` per 28 November 2026. Migrasi tetap menjadi sumber kebenaran; perbarui bagian ini setiap ada migrasi baru, diubah, atau dihapus.
 - Konvensi: `FK users` berarti foreign key ke tabel pengguna dengan `cascadeOnUpdate`; perilaku `onDelete` ditulis eksplisit bila bukan cascade.
 
 #### Akun dan sesi
@@ -413,7 +419,7 @@ Fitur berikut hanya tersedia untuk admin:
 
 #### Transaksi dan import
 
-- `transaksi`: `id`, `buku_kas_id` FK `buku_kas` cascade delete, `sumber_dana_id` FK `sumber_dana` restrict delete (wajib diisi), `dompet_id` nullable terindeks untuk kompatibilitas dan disinkronkan dua arah ke `sumber_dana_id` via trigger `trg_transaksi_sync_dompet_bi`/`bu`, `user_id` FK users cascade delete (pencatat), `import_transaksi_id` FK `import_transaksi` nullable null on delete, `audit_saldo_dompet_detail_id` FK `audit_saldo_dompet_detail` nullable restrict delete, `kategori_id` FK `kategori` nullable null on delete, `tanggal` datetime, `nominal` integer, `jenis` enum `Pemasukan`/`Pengeluaran`/`Transfer Pemasukan`/`Transfer Pengeluaran`, `transfer_code(36)` nullable, `tipe_transfer(20)` nullable, `tujuan_buku_tabungan_id` FK `buku_kas` nullable null on delete, `asal_buku_tabungan_id` FK `buku_kas` nullable null on delete, `pengaruhi_saldo` boolean default true, `timestamps`.
+- `transaksi`: `id`, `buku_kas_id` FK `buku_kas` cascade delete, `sumber_dana_id` FK `sumber_dana` restrict delete (wajib diisi), `dompet_id` nullable terindeks untuk kompatibilitas dan disinkronkan dua arah ke `sumber_dana_id` via trigger `trg_transaksi_sync_dompet_bi`/`bu`, `user_id` FK users cascade delete (pencatat), `import_transaksi_id` FK `import_transaksi` nullable null on delete, `audit_saldo_dompet_detail_id` FK `audit_saldo_dompet_detail` nullable restrict delete, `utang_piutang_detail_id` FK `utang_piutang_detail` nullable unik cascade delete (representasi aktivitas), `kategori_id` FK `kategori` nullable null on delete, `tanggal` datetime, `nominal` integer, `jenis` enum `Pemasukan`/`Pengeluaran`/`Transfer Pemasukan`/`Transfer Pengeluaran`, `transfer_code(36)` nullable, `tipe_transfer(20)` nullable, `tujuan_buku_tabungan_id` FK `buku_kas` nullable null on delete, `asal_buku_tabungan_id` FK `buku_kas` nullable null on delete, `pengaruhi_saldo` boolean default true (representasi Utang/Piutang memakai false), `timestamps`.
 - `import_transaksi`: `id`, `user_id` FK users cascade delete, `nama_file`, `hash_file(64)`, `path_file` nullable, `pemetaan` JSON nullable, `buat_kategori_otomatis` boolean default false, `jumlah_baris` unsigned, `jumlah_diproses` unsigned default 0, `status(20)` default `berhasil`, `pesan_error` text nullable, `pengaruhi_saldo` boolean default true, `dibatalkan_at` nullable, `mulai_diproses_at` nullable, `selesai_diproses_at` nullable, `timestamps`, unik `[user_id, hash_file]`.
 
 #### Audit saldo
@@ -429,8 +435,8 @@ Fitur berikut hanya tersedia untuk admin:
 
 #### Utang piutang
 
-- `utang_piutang`: `id`, `code(30)` nullable, `user_id` FK users cascade delete, `tipe` enum `utang`/`piutang`, `kepada(150)`, `deskripsi` nullable, `sambung_kas` boolean default false, `tempo` date nullable, `timestamps`.
-- `utang_piutang_detail`: `id`, `utang_piutang_id` FK `utang_piutang` cascade delete, `nominal` integer, `tipe` enum `tambah`/`kurang`, `deskripsi` nullable, `timestamps`.
+- `utang_piutang`: `id`, `code(30)` nullable, `user_id` FK users cascade delete, `sumber_dana_id` FK `sumber_dana` wajib restrict delete (default untuk detail baru), `tipe` enum `utang`/`piutang`, `kepada(150)`, `deskripsi` nullable, `sambung_kas` boolean default false, `tempo` date nullable, `timestamps`.
+- `utang_piutang_detail`: `id`, `utang_piutang_id` FK `utang_piutang` cascade delete, `sumber_dana_id` FK `sumber_dana` wajib restrict delete (sumber kebenaran dampak saldo), `nominal` integer, `tipe` enum `tambah`/`kurang`, `deskripsi` nullable, `timestamps`; relasi `transaksiRepresentasi` hasOne ke `transaksi.utang_piutang_detail_id` yang ikut terhapus saat detail dihapus.
 
 #### Langganan dan voucher
 

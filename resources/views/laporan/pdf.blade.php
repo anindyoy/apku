@@ -44,7 +44,7 @@
                     <td>{{ \Carbon\CarbonImmutable::parse($transaksi->tanggal)->format('d/m/Y H:i') }}</td>
                     <td>{{ $transaksi->buku_kas?->nama_buku ?? '-' }}</td>
                     <td>{{ $transaksi->labelDompetUntuk(auth()->user()) }}</td>
-                    <td>{{ $transaksi->jenis }}</td>
+                    <td>{{ $transaksi->labelAktivitas() ?? $transaksi->jenis }}</td>
                     <td>{{ $transaksi->namaKategoriLaporan() }}</td>
                     <td>{{ $transaksi->deskripsi ?: '-' }}</td>
                     <td class="number">{{ $rupiah($transaksi->nominal) }}</td>

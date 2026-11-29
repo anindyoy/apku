@@ -58,7 +58,9 @@ class ListTransaksis extends ListRecords
 
     public ?string $filterDompet = null;
 
-    public function mount(?string $filterBukuKas = null): void
+    public ?string $filterSumberAktivitas = null;
+
+    public function mount(?string $filterBukuKas = null, ?string $filterSumberAktivitas = null): void
     {
         parent::mount();
 
@@ -81,6 +83,11 @@ class ListTransaksis extends ListRecords
 
         $this->filterBukuKas = filled($requestedBukuKas) ? (string) $requestedBukuKas : null;
         $this->filterDompet = filled($requestedDompet) ? (string) $requestedDompet : null;
+
+        $sumberAktivitas = $filterSumberAktivitas ?? request()->query('filter_sumber_aktivitas');
+        $this->filterSumberAktivitas = in_array($sumberAktivitas, ['biasa', 'utang', 'piutang'], true)
+            ? $sumberAktivitas
+            : null;
     }
 
     public function content(Schema $schema): Schema
@@ -95,6 +102,7 @@ class ListTransaksis extends ListRecords
                         'filterYear' => $this->filterYear,
                         'filterBukuKas' => $this->filterBukuKas,
                         'filterDompet' => $this->filterDompet,
+                        'filterSumberAktivitas' => $this->filterSumberAktivitas,
                         'listUrl' => static::getUrl(),
                     ]),
                 EmbeddedTable::make(),
@@ -117,6 +125,7 @@ class ListTransaksis extends ListRecords
             'filter_year' => $year,
             'filter_buku_kas' => $this->filterBukuKas,
             'filter_dompet' => $this->filterDompet,
+            'filter_sumber_aktivitas' => $this->filterSumberAktivitas,
         ]);
     }
 
@@ -135,6 +144,7 @@ class ListTransaksis extends ListRecords
             'filter_year' => $year,
             'filter_buku_kas' => $this->filterBukuKas,
             'filter_dompet' => $this->filterDompet,
+            'filter_sumber_aktivitas' => $this->filterSumberAktivitas,
         ]);
     }
 
@@ -174,6 +184,17 @@ class ListTransaksis extends ListRecords
 
         if ($query && ! empty($this->filterDompet)) {
             $query->where('sumber_dana_id', $this->filterDompet);
+        }
+
+        if ($query && $this->filterSumberAktivitas === 'biasa') {
+            $query->whereNull('utang_piutang_detail_id');
+        }
+
+        if ($query && in_array($this->filterSumberAktivitas, ['utang', 'piutang'], true)) {
+            $query->whereHas(
+                'utangPiutangDetail.utang_piutang',
+                fn (Builder $query): Builder => $query->where('tipe', $this->filterSumberAktivitas),
+            );
         }
 
         if ($query) {
@@ -499,6 +520,7 @@ class ListTransaksis extends ListRecords
             ...$this->getBaseTableWidgetData(),
             'filterBukuKas' => $this->filterBukuKas,
             'filterDompet' => $this->filterDompet,
+            'filterSumberAktivitas' => $this->filterSumberAktivitas,
         ];
     }
 

@@ -71,20 +71,22 @@ class PencarianTransaksi extends Page implements HasTable
                     ->visibleFrom('md')
                     ->label('Tipe')
                     ->searchable()
+                    ->getStateUsing(fn (Transaksi $record): string => $record->labelAktivitas() ?? $record->jenis)
                     ->tooltip(fn (string $state): string => $state)
-                    ->icon(fn (string $state): string => match ($state) {
-                        'Pemasukan' => 'heroicon-o-arrow-down-on-square',
-                        'Pengeluaran' => 'heroicon-o-arrow-up-on-square',
+                    ->icon(fn (mixed $state, Transaksi $record): string => match ($record->labelAktivitas() ?? $state) {
+                        'Utang', 'Pembayaran Piutang', 'Pemasukan' => 'heroicon-o-arrow-down-on-square',
+                        'Piutang', 'Pembayaran Utang', 'Pengeluaran' => 'heroicon-o-arrow-up-on-square',
                         'Transfer Pemasukan', 'Transfer Pengeluaran' => 'heroicon-o-arrow-path-rounded-square',
+                        default => 'heroicon-o-question-mark-circle',
                     })
-                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
                 TextColumn::make('tanggal')
                     ->visibleFrom('md')
                     ->formatStateUsing(fn ($state) => date('d M Y, H:i', strtotime($state)))
                     ->description(fn (Transaksi $record): ?string => TransaksiResource::keteranganPencatat($record))
                     ->sortable()
-                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
                 TextColumn::make('buku_kas.nama_buku')
                     ->visibleFrom('md')
@@ -92,7 +94,7 @@ class PencarianTransaksi extends Page implements HasTable
                     ->searchable()
                     ->sortable()
                     ->description(fn (Transaksi $record): string => 'Sumber dana: '.$record->labelDompetUntuk(auth()->user()))
-                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
                 TextColumn::make('kategori')
                     ->visibleFrom('md')
@@ -105,11 +107,12 @@ class PencarianTransaksi extends Page implements HasTable
                                 ->orWhereHas('kategori', fn (Builder $query) => $query->where('nama', 'like', "%{$search}%"))
                                 ->orWhereHas('asal_buku_tabungan', fn (Builder $query) => $query->where('nama_buku', 'like', "%{$search}%"))
                                 ->orWhereHas('tujuan_buku_tabungan', fn (Builder $query) => $query->where('nama_buku', 'like', "%{$search}%"))
-                                ->orWhereHas('user', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"));
+                                ->orWhereHas('user', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
+                                ->orWhereHas('utangPiutangDetail.utang_piutang', fn (Builder $query) => $query->where('kepada', 'like', "%{$search}%"));
                         });
                     })
                     ->description(fn (Transaksi $record): string => $record->deskripsi ? 'Deskripsi: '.$record->deskripsi : '')
-                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer))
+                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))
                     ->wrap(),
 
                 TextColumn::make('nominal')
@@ -118,9 +121,9 @@ class PencarianTransaksi extends Page implements HasTable
                     ->prefix('Rp ')
                     ->searchable()
                     ->sortable()
-                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer)),
+                    ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
             ])
-            ->recordClasses(fn (Transaksi $record): string => 'transaction-record transaction-record--'.TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer))
+            ->recordClasses(fn (Transaksi $record): string => 'transaction-record transaction-record--'.TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))
             ->filters([
                 SelectFilter::make('jenis')
                     ->label('Tipe transaksi')

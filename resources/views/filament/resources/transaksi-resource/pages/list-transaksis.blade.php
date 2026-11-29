@@ -4,19 +4,22 @@
             $bulanOptions = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April', '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus', '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'];
             $dompetOptions = $this->getDompetOptions();
             $bukuKasOptions = $this->getBukuKasOptions();
+            $sumberAktivitasOptions = ['' => 'Semua aktivitas', 'biasa' => 'Transaksi biasa', 'utang' => 'Utang', 'piutang' => 'Piutang'];
             $periodUrl = fn(string $month, string|int $year) => $listUrl . '?' . http_build_query(array_filter([
                 'filter_month' => $month,
                 'filter_year' => $year,
                 'filter_buku_kas' => $filterBukuKas,
                 'filter_dompet' => $filterDompet,
+                'filter_sumber_aktivitas' => $filterSumberAktivitas,
             ], fn ($value) => filled($value)));
-            $filterUrl = fn(string $bukuKasId, ?string $dompetId = null) => $listUrl . '?' . http_build_query(
+            $filterUrl = fn(string $bukuKasId, ?string $dompetId = null, ?string $sumberAktivitas = null) => $listUrl . '?' . http_build_query(
                 array_filter([
                     'filter_month' => $filterMonth,
                     'filter_year' => $filterYear,
                     'filter_buku_kas' => $bukuKasId,
                     'filter_dompet' => $dompetId ?? $filterDompet,
-                ])
+                    'filter_sumber_aktivitas' => $sumberAktivitas ?? $filterSumberAktivitas,
+                ], fn ($value) => filled($value))
             );
 
             $resetFilterUrl = $listUrl . '?' . http_build_query([
@@ -119,6 +122,23 @@
                 Reset filter
             </a>
         </div>
+
+        <div class="mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Sumber aktivitas</div>
+
+        <div class="mt-1 flex h-9 max-w-xs items-center rounded-lg border border-gray-400 bg-gray-100 shadow-sm dark:border-white/10 dark:bg-white/5">
+            <x-filament::icon icon="heroicon-m-queue-list" class="ml-2.5 h-4 w-4 shrink-0 text-gray-700 dark:text-gray-400" />
+            <div x-data="{ open: false }" class="relative h-full min-w-0 flex-1">
+                <button id="sumber-aktivitas-filter" type="button" aria-label="Sumber aktivitas" aria-haspopup="menu" :aria-expanded="open.toString()" @click="open = !open" @keydown.escape="open = false" class="flex h-full w-full items-center justify-between border-0 bg-transparent py-0 pl-2 pr-2 text-left text-sm font-semibold text-gray-950 focus:outline-none dark:text-white">
+                    <span class="truncate">{{ $sumberAktivitasOptions[$filterSumberAktivitas ?? ''] ?? 'Semua aktivitas' }}</span>
+                    <x-filament::icon icon="heroicon-o-chevron-down" data-testid="transaction-select-chevron" class="ml-2 h-5 w-5 shrink-0 text-gray-600 dark:text-gray-300" />
+                </button>
+                <div x-cloak x-show="open" @click.outside="open = false" role="menu" aria-label="Pilih sumber aktivitas" class="absolute left-0 top-full z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                    @foreach($sumberAktivitasOptions as $value => $label)
+                        <a role="menuitem" aria-current="{{ ($filterSumberAktivitas ?? '') === $value ? 'true' : 'false' }}" href="{{ $filterUrl($filterBukuKas ?? '', $filterDompet, $value !== '' ? $value : null) }}" class="block whitespace-nowrap px-3 py-1.5 text-sm {{ ($filterSumberAktivitas ?? '') === $value ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">{{ $label }}</a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
     </x-filament::section>
 
     <ul aria-label="Keterangan jenis transaksi" data-testid="legenda-transaksi" class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium">
@@ -137,5 +157,21 @@
         <li class="inline-flex items-center gap-1 text-yellow-600 dark:text-yellow-400">
             <x-filament::icon icon="heroicon-o-arrows-right-left" class="h-4 w-4" />
             <span>Transfer antar sumber dana</span>
+        </li>
+        <li class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+            <x-filament::icon icon="heroicon-o-arrow-down-on-square" class="h-4 w-4" />
+            <span>Utang</span>
+        </li>
+        <li class="inline-flex items-center gap-1 text-yellow-700 dark:text-yellow-500">
+            <x-filament::icon icon="heroicon-o-arrow-up-on-square" class="h-4 w-4" />
+            <span>Pembayaran Utang</span>
+        </li>
+        <li class="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
+            <x-filament::icon icon="heroicon-o-arrow-up-on-square" class="h-4 w-4" />
+            <span>Piutang</span>
+        </li>
+        <li class="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
+            <x-filament::icon icon="heroicon-o-arrow-down-on-square" class="h-4 w-4" />
+            <span>Pembayaran Piutang</span>
         </li>
     </ul>

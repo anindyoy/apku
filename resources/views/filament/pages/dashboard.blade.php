@@ -117,7 +117,7 @@
                                 @if ($transaksiTerakhir)
                                     @php
                                         $kategoriLabel = \App\Filament\Resources\TransaksiResource::getKategoriLabel($transaksiTerakhir) ?: 'Tanpa kategori';
-                                        $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($transaksiTerakhir->jenis, $transaksiTerakhir->tipe_transfer);
+                                        $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($transaksiTerakhir->jenis, $transaksiTerakhir->tipe_transfer, $transaksiTerakhir);
                                         $pencatat = \App\Filament\Resources\TransaksiResource::keteranganPencatat($transaksiTerakhir);
                                         $sumberDanaLabel = $transaksiTerakhir->labelDompetUntuk(auth()->user());
                                         $namaKas = $transaksiTerakhir->buku_kas?->nama_buku ?? '-';
