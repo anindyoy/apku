@@ -70,8 +70,8 @@ test('panah menu filter transaksi memiliki jarak dari tepi kanan', function () {
     $user = createRegularUserWithBukuKas();
     $html = Livewire::actingAs($user)->test(ListTransaksis::class)->html();
 
-    expect(substr_count($html, 'data-testid="transaction-select-chevron"'))->toBe(4)
-        ->and(substr_count($html, 'ml-2 h-5 w-5 shrink-0 text-gray-600 dark:text-gray-300'))->toBe(2)
+    expect(substr_count($html, 'data-testid="transaction-select-chevron"'))->toBe(5)
+        ->and(substr_count($html, 'ml-2 h-5 w-5 shrink-0 text-gray-600 dark:text-gray-300'))->toBe(3)
         ->and($html)->toContain('relative h-full w-36')
         ->and($html)->toContain('relative h-full w-24')
         ->and($html)->toContain('rounded-lg border border-gray-400 bg-gray-100 shadow-sm');

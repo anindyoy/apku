@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Scopes\UserScope;
 use App\Models\SumberDana;
 use App\Models\User;
 use App\Models\UtangPiutang;
@@ -21,9 +22,17 @@ class UtangPiutangFactory extends Factory
     {
         return [
             'user_id' => User::notAdmin()->inRandomOrder()->first()->id,
-            'sumber_dana_id' => fn (array $atribut) => SumberDana::factory()->create([
-                'user_id' => $atribut['user_id'],
-            ])->id,
+            'sumber_dana_id' => function (array $atribut): int {
+                // Pakai Sumber Dana yang sudah ada agar jumlah entitas per pengguna tetap wajar.
+                return SumberDana::withoutGlobalScope(UserScope::class)
+                    ->aktif()
+                    ->where('user_id', $atribut['user_id'])
+                    ->value('id')
+                    ?? SumberDana::factory()->create([
+                        'user_id' => $atribut['user_id'],
+                        'is_default' => true,
+                    ])->id;
+            },
             'code' => uniqid(),
             'kepada' => fake()->name(),
             'tipe' => rand(0, 1) ? 'utang' : 'piutang',

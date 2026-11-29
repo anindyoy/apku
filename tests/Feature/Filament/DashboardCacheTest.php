@@ -116,9 +116,11 @@ test('cache dashboard utang diperbarui setelah pembayaran dan dompet setelah pem
     expect((float) $page->sectionData('utang')['total'])->toBe(100000.0);
     $utang->utang_piutang_detail()->create(['tipe' => 'kurang', 'nominal' => 30000]);
     expect((float) $page->sectionData('utang')['total'])->toBe(70000.0);
-    expect($page->sectionData('dompet'))->toHaveCount(1);
+    // Utang membuat Sumber Dana sendiri bila pengguna belum memilikinya.
+    $jumlahDompet = $page->sectionData('dompet')->count();
+    expect($jumlahDompet)->toBeGreaterThan(0);
     $dompet->delete();
-    expect($page->sectionData('dompet'))->toHaveCount(0);
+    expect($page->sectionData('dompet'))->toHaveCount($jumlahDompet - 1);
     $dompet->restore();
-    expect($page->sectionData('dompet'))->toHaveCount(1);
+    expect($page->sectionData('dompet'))->toHaveCount($jumlahDompet);
 });

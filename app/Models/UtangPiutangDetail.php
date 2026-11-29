@@ -97,6 +97,7 @@ class UtangPiutangDetail extends Model
                 Select::make('sumber_dana_id')
                     ->label('Sumber Dana')
                     ->options(fn (): array => UtangPiutang::opsiSumberDana())
+                    ->default(fn () => auth()->user()?->idSumberDanaUtama())
                     ->required()
                     ->native(false)
             ),
