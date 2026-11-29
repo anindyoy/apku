@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\BukuKas;
 use App\Models\SumberDana;
 use App\Models\Transaksi;
+use App\Models\UtangPiutang;
+use App\Models\UtangPiutangDetail;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -115,6 +117,8 @@ class TransferDompetService
             throw ValidationException::withMessages(['sumber_dana' => 'Sumber dana dengan saldo tidak dapat dihapus tanpa transfer.']);
         }
 
+        $this->pastikanTidakDipakaiUtangPiutang($sumberDana);
+
         $sumberDana->delete();
     }
 
@@ -134,6 +138,8 @@ class TransferDompetService
         ) {
             throw new AuthorizationException('Sumber dana atau kas tidak dapat dikelola.');
         }
+
+        $this->pastikanTidakDipakaiUtangPiutang($sumberDanaAsal);
 
         if ($user->sumberDana()->aktif()->count() <= 1) {
             throw ValidationException::withMessages(['sumber_dana_tujuan_id' => 'Sumber dana terakhir tidak dapat dihapus.']);
@@ -205,6 +211,23 @@ class TransferDompetService
             $prosesPenghapusan();
         } else {
             DB::transaction($prosesPenghapusan);
+        }
+    }
+
+    /** Tolak penghapusan Sumber Dana yang masih menjadi referensi Utang/Piutang. */
+    private function pastikanTidakDipakaiUtangPiutang(SumberDana $sumberDana): void
+    {
+        $dipakaiInduk = UtangPiutang::withoutGlobalScopes()
+            ->where('sumber_dana_id', $sumberDana->id)
+            ->exists();
+        $dipakaiDetail = UtangPiutangDetail::withoutGlobalScopes()
+            ->where('sumber_dana_id', $sumberDana->id)
+            ->exists();
+
+        if ($dipakaiInduk || $dipakaiDetail) {
+            throw ValidationException::withMessages([
+                'sumber_dana' => 'Sumber dana masih digunakan oleh data Utang/Piutang. Ubah Sumber Dana pada data terkait terlebih dahulu.',
+            ]);
         }
     }
 }

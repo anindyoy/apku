@@ -5,6 +5,8 @@ use App\Models\BukuKas;
 use App\Models\Dompet;
 use App\Models\Kategori;
 use App\Models\Transaksi;
+use App\Models\UtangPiutang;
+use App\Models\UtangPiutangDetail;
 use App\Models\User;
 use App\Services\TransaksiService;
 use App\Services\TransferDompetService;
@@ -464,6 +466,39 @@ test('hapus dompet bersaldo nol tidak membuat transaksi transfer', function () {
 
     expect(Dompet::withTrashed()->findOrFail($bank->id)->trashed())->toBeTrue()
         ->and(Transaksi::where('user_id', $user->id)->count())->toBe(0);
+});
+
+test('sumber dana yang masih dipakai utang piutang tidak dapat dihapus', function () {
+    ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
+    $utang = UtangPiutang::create([
+        'user_id' => $user->id,
+        'code' => 'UJI-HAPUS',
+        'tipe' => 'utang',
+        'kepada' => 'Pihak Terkait',
+        'sumber_dana_id' => $cash->id,
+    ]);
+    UtangPiutangDetail::create([
+        'utang_piutang_id' => $utang->id,
+        'sumber_dana_id' => $bank->id,
+        'tipe' => 'tambah',
+        'nominal' => 25000,
+    ]);
+    $bank->update(['saldo' => 50000]);
+
+    expect(fn () => app(TransferDompetService::class)->pindahkanSaldoDanHapus($user, $bank, $cash, $bukuKas))
+        ->toThrow(ValidationException::class);
+
+    expect($bank->fresh()->trashed())->toBeFalse()
+        ->and($bank->fresh()->saldo)->toBe(50000)
+        ->and($cash->fresh()->saldo)->toBe(100000)
+        ->and(Transaksi::where('user_id', $user->id)->whereNotNull('transfer_code')->count())->toBe(0);
+
+    $bank->update(['saldo' => 0]);
+
+    expect(fn () => app(TransferDompetService::class)->hapusTanpaTransfer($user, $bank))
+        ->toThrow(ValidationException::class);
+
+    expect($bank->fresh()->trashed())->toBeFalse();
 });
 
 test('dompet default tidak dapat dihapus', function () {

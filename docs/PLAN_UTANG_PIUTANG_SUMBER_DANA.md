@@ -531,7 +531,7 @@ Fokus: penyelesaian dokumentasi dan validasi menyeluruh.
 
 1. Perbarui `FITUR_APLIKASI.md` untuk fitur, skema, dan alur terbaru (bagian 16).
 2. Periksa ulang pembaruan `resources/content/tutorial.json` agar konsisten dengan implementasi final (bagian 17).
-3. Jalankan test terfokus per file sesuai aturan proyek (`--filter` satu file test dengan `--parallel`).
+3. Jalankan test terfokus dengan filter nama method test yang terdampak dan `--parallel`.
 4. Periksa ulang pencarian istilah lama (`dompet`, `audit`) pada `app`, `resources/views`, `resources/content`, `lang`, dan `database/seeders`.
 5. Verifikasi seluruh file yang berubah berfungsi sesuai ekspektasi.
 
@@ -544,7 +544,7 @@ Pengujian fase 5:
 
 Hasil akhir fase: seluruh pekerjaan selesai, terdokumentasi, dan teruji.
 
-Catatan: pengujian di setiap fase dijalankan sesuai aturan proyek, yaitu satu file test per run dengan kombinasi `--filter` dan `--parallel`.
+Catatan: pengujian di setiap fase dijalankan sesuai aturan proyek, yaitu filter nama method test yang terdampak dengan kombinasi `--filter` dan `--parallel`.
 
 ## Asumsi
 
