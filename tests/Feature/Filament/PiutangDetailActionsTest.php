@@ -25,6 +25,9 @@ function createPiutangDetailTestData(User $user, string $kepada, int $nominal = 
         ->update(['is_default' => false]);
     $piutang->sumberDana->update(['is_default' => true]);
 
+    // Fixture memakai saldo awal nol agar dampak detail dapat diukur langsung.
+    \App\Models\SumberDana::withoutGlobalScopes()->whereKey($piutang->sumber_dana_id)->update(['saldo' => 0]);
+
     $detail = UtangPiutangDetail::factory()->create([
         'utang_piutang_id' => $piutang->id,
         'nominal' => $nominal,
