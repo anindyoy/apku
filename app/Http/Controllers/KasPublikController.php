@@ -36,7 +36,21 @@ class KasPublikController extends Controller
                         ->orWhere('kategori.nama', 'like', '%'.$pencarian.'%')
                         ->orWhere('transaksi.jenis', 'like', '%'.$pencarian.'%');
                 });
-            })
+            });
+
+        // Satukan pasangan transfer dengan menyembunyikan sisi masuk bila sisi keluar ikut tampil.
+        $transferKeluar = (clone $transaksi)
+            ->select('transaksi.transfer_code')
+            ->where('transaksi.jenis', 'Transfer Pengeluaran')
+            ->whereNotNull('transaksi.transfer_code')
+            ->where('transaksi.transfer_code', '!=', '');
+
+        $transaksi = $transaksi->where(function ($query) use ($transferKeluar): void {
+            $query->where('transaksi.jenis', '!=', 'Transfer Pemasukan')
+                ->orWhereNull('transaksi.transfer_code')
+                ->orWhere('transaksi.transfer_code', '')
+                ->orWhereNotIn('transaksi.transfer_code', $transferKeluar);
+        })
             ->select(['transaksi.tanggal', 'transaksi.jenis', 'transaksi.tipe_transfer', 'transaksi.nominal', 'transaksi.deskripsi'])
             // Transaksi penyesuaian saldo dan transaksi tanpa kategori tetap diberi label; transfer memakai jenisnya.
             ->selectRaw("COALESCE(kategori.nama, CASE WHEN transaksi.audit_saldo_dompet_detail_id IS NOT NULL THEN 'Penyesuaian Saldo' WHEN transaksi.jenis IN ('Pemasukan', 'Pengeluaran') THEN 'Tanpa kategori' END) as kategori")

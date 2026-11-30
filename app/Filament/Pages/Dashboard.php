@@ -213,7 +213,25 @@ class Dashboard extends BaseDashboard implements HasTable
 
     public function getTableRecords(): Collection
     {
-        return DashboardCache::remember('transaksi', auth()->id(), fn () => $this->getFilteredSortedTableQuery()->get());
+        return DashboardCache::remember('transaksi', auth()->id(), fn () => $this->saringDuplikatTransfer(
+            $this->getFilteredSortedTableQuery()->get(),
+        ));
+    }
+
+    /** Saring pasangan transfer setelah pengambilan agar batas lima baris tetap terisi. */
+    private function saringDuplikatTransfer(Collection $records): Collection
+    {
+        $kodeKeluar = $records
+            ->filter(fn (Transaksi $record): bool => $record->jenis === 'Transfer Pengeluaran' && filled($record->transfer_code))
+            ->pluck('transfer_code')
+            ->all();
+
+        return $records
+            ->reject(fn (Transaksi $record): bool => $record->jenis === 'Transfer Pemasukan'
+                && filled($record->transfer_code)
+                && in_array($record->transfer_code, $kodeKeluar, true))
+            ->take(5)
+            ->values();
     }
 
     public function table(Table $table): Table
@@ -229,7 +247,8 @@ class Dashboard extends BaseDashboard implements HasTable
                 ->when(auth()->user()->isAdmin(), fn ($query) => $query->whereRaw('1 = 0'))
                 ->with(['user', 'buku_kas', 'dompet', 'kategori', 'asal_buku_tabungan', 'tujuan_buku_tabungan'])
                 ->with(['sumberDanaTujuan' => fn ($query) => $query->withTrashed()])
-                ->orderByDesc('tanggal')->orderByDesc('id')->limit(5)))
+                // Ambil lebih banyak agar deduplikasi pasangan transfer tetap menghasilkan lima baris.
+                ->orderByDesc('tanggal')->orderByDesc('id')->limit(10)))
             ->stackedOnMobile()
             ->columns(array_values($columns))
             ->recordClasses(fn (Transaksi $record): string => 'transaction-record transaction-record--'.TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record))

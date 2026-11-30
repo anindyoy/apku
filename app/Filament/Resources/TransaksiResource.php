@@ -48,6 +48,9 @@ class TransaksiResource extends Resource
             ->modifyQueryUsing(
                 fn (Builder $query) => static::queryDenganSaldo($query)
             )
+            ->modifyQueryUsing(
+                fn (Builder $query) => static::sembunyikanDuplikatTransfer($query)
+            )
             ->stackedOnMobile()
             ->searchPlaceholder('Cari deskripsi...')
             ->paginated([10, 25, 50])
@@ -75,6 +78,32 @@ class TransaksiResource extends Resource
             ->selectRaw('(SELECT saldo FROM buku_kas WHERE buku_kas.id = transaksi.buku_kas_id) - '.$dampakBerikutnya('buku_kas_id').' AS saldo')
             // Alias tetap saldo_dompet agar riwayat saldo kompatibel dengan test dan tampilan lama.
             ->selectRaw('(SELECT saldo FROM sumber_dana WHERE sumber_dana.id = transaksi.sumber_dana_id) - '.$dampakBerikutnya('sumber_dana_id').' AS saldo_dompet');
+    }
+
+    /**
+     * Sembunyikan sisi masuk dari pasangan transfer agar satu transfer hanya tampil sekali.
+     * Subkueri mengikuti keseluruhan filter yang sudah diterapkan daftar; bila hanya sisi
+     * masuk yang cocok, sisi masuk tetap ditampilkan sebagai wakil.
+     */
+    public static function sembunyikanDuplikatTransfer(Builder $query): Builder
+    {
+        $transferKeluar = (clone $query)
+            ->select('transaksi.transfer_code')
+            ->where('jenis', 'Transfer Pengeluaran')
+            ->whereNotNull('transfer_code')
+            ->where('transfer_code', '!=', '');
+
+        // MariaDB menolak LIMIT pada subkueri IN, sedangkan batas halaman diterapkan kemudian.
+        $transferKeluar->getQuery()->limit = null;
+        $transferKeluar->getQuery()->offset = null;
+        $transferKeluar->getQuery()->orders = null;
+
+        return $query->where(function (Builder $query) use ($transferKeluar): void {
+            $query->where('jenis', '!=', 'Transfer Pemasukan')
+                ->orWhereNull('transfer_code')
+                ->orWhere('transfer_code', '')
+                ->orWhereNotIn('transfer_code', $transferKeluar);
+        });
     }
 
     public static function transactionActions(): array

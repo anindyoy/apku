@@ -191,3 +191,38 @@ test('kas publik pencarian mencakup semua tanggal dengan batas kas dan mempertah
     $this->getJson($url.'&q='.str_repeat('a', 201))->assertUnprocessable();
     $this->assertGuest();
 });
+
+test('kas publik menyatukan pasangan transfer sumber dana menjadi satu baris', function () {
+    $owner = User::factory()->create();
+    $kas = BukuKas::factory()->create(['user_id' => $owner->id, 'nama_buku' => 'Kas Transfer Publik']);
+    $asal = Dompet::factory()->create(['user_id' => $owner->id, 'nama_dompet' => 'Dana asal publik']);
+    $tujuan = Dompet::factory()->create(['user_id' => $owner->id, 'nama_dompet' => 'Dana tujuan publik']);
+    $share = ShareBuku::factory()->create(['buku_kas_id' => $kas->id, 'user_id' => null]);
+
+    $data = [
+        'user_id' => $owner->id,
+        'buku_kas_id' => $kas->id,
+        'transfer_code' => (string) Str::uuid(),
+        'tipe_transfer' => 'dompet',
+        'tanggal' => now(),
+        'nominal' => 50000,
+        'deskripsi' => 'Transfer publik',
+    ];
+
+    Transaksi::withoutEvents(function () use ($data, $asal, $tujuan): void {
+        Transaksi::factory()->create($data + ['jenis' => 'Transfer Pengeluaran', 'dompet_id' => $asal->id]);
+        Transaksi::factory()->create($data + ['jenis' => 'Transfer Pemasukan', 'dompet_id' => $tujuan->id]);
+    });
+
+    $url = $share->urlPublik().'?bulan='.now()->format('Y-m');
+    $halaman = $this->get($url);
+    $halaman->assertOk()->assertViewHas('transaksi', fn ($rows): bool => $rows->total() === 1);
+    expect($halaman->getContent())
+        ->toContain('Transfer Pengeluaran', 'data-public-transaksi-mobile')
+        ->not->toContain('Transfer Pemasukan');
+
+    $sisiMasuk = $this->get($url.'&q=Transfer%20Pemasukan');
+    $sisiMasuk->assertOk()->assertViewHas('transaksi', fn ($rows): bool => $rows->total() === 1);
+    expect($sisiMasuk->getContent())->toContain('Transfer Pemasukan')
+        ->not->toContain('Transfer Pengeluaran');
+})->group('kas-publik', 'transfer-satu-baris');

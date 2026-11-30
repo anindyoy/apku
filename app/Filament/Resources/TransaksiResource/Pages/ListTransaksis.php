@@ -198,18 +198,7 @@ class ListTransaksis extends ListRecords
         }
 
         if ($query) {
-            $transferKeluar = (clone $query)
-                ->select('transaksi.transfer_code')
-                ->where('jenis', 'Transfer Pengeluaran')
-                ->whereNotNull('transfer_code')
-                ->where('transfer_code', '!=', '');
-
-            $query->where(function (Builder $query) use ($transferKeluar): void {
-                $query->where('jenis', '!=', 'Transfer Pemasukan')
-                    ->orWhereNull('transfer_code')
-                    ->orWhere('transfer_code', '')
-                    ->orWhereNotIn('transfer_code', $transferKeluar);
-            })->with([
+            $query->with([
                 'pasanganTransfer.sumberDana',
                 'pasanganTransfer.buku_kas',
                 'pasanganTransfer.asal_buku_tabungan',

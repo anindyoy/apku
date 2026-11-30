@@ -25,7 +25,9 @@ use Illuminate\Database\Eloquent\Builder;
 class PencarianTransaksi extends Page implements HasTable
 {
     use HidesFromAdminNavigation;
-    use InteractsWithTable;
+    use InteractsWithTable {
+        getFilteredTableQuery as protected getBaseFilteredTableQuery;
+    }
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-magnifying-glass';
 
@@ -166,6 +168,13 @@ class PencarianTransaksi extends Page implements HasTable
             ])
             ->defaultSort('tanggal', 'desc')
             ->paginated([10, 25, 50]);
+    }
+
+    public function getFilteredTableQuery(): ?Builder
+    {
+        $query = $this->getBaseFilteredTableQuery();
+
+        return $query ? TransaksiResource::sembunyikanDuplikatTransfer($query) : null;
     }
 
     private function dapatMengelola(Transaksi $transaksi): bool
