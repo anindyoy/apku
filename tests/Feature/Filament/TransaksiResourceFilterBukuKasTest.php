@@ -377,3 +377,97 @@ test('filter buku kas - next period url mempertahankan filter', function () {
         ->assertSuccessful();
 })
     ->group('filament', 'transaksi', 'filter-buku-kas');
+
+test('filter buku kas - opsi filter hanya menampilkan kas milik sendiri, tidak kas kolaborasi', function () {
+    $user = createRegularUserWithBukuKas();
+    $user->buku_kas()->first()->update(['nama_buku' => 'Kas Milik Sendiri']);
+    $pemilikLain = createRegularUserWithBukuKas();
+    $pemilikLain->buku_kas()->first()->update(['nama_buku' => 'Kas Pemilik Lain']);
+    $bukuKasMilikSendiri = $user->buku_kas()->first();
+    $bukuKasPemilikLain = $pemilikLain->buku_kas()->first();
+
+    // Buat kolaborasi: user menjadi viewer pada kas milik pengguna lain
+    \App\Models\ShareBuku::create([
+        'buku_kas_id' => $bukuKasPemilikLain->id,
+        'user_id' => $user->id,
+        'invited_by_user_id' => $pemilikLain->id,
+        'privilege' => 'viewer',
+        'berlaku_mulai' => now()->subMinute(),
+    ]);
+
+    // Buat kolaborasi: user menjadi editor pada kas milik pengguna lain
+    $bukuKasEditor = \App\Models\BukuKas::factory()->create([
+        'user_id' => $pemilikLain->id,
+        'nama_buku' => 'Kas Editor',
+    ]);
+    \App\Models\ShareBuku::create([
+        'buku_kas_id' => $bukuKasEditor->id,
+        'user_id' => $user->id,
+        'invited_by_user_id' => $pemilikLain->id,
+        'privilege' => 'editor',
+        'berlaku_mulai' => now()->subMinute(),
+    ]);
+
+    // Clear cache untuk memastikan opsi terbaru
+    \App\Services\OpsiSelectCache::bersihkan('buku-kas', $user->id);
+
+    // Test melalui view HTML: dropdown Kas hanya menampilkan kas milik sendiri
+    $html = Livewire::actingAs($user)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->html();
+
+    expect($html)->toContain('Kas Milik Sendiri')
+        ->not->toContain('Kas Pemilik Lain')
+        ->not->toContain('Kas Editor');
+})
+    ->group('filament', 'transaksi', 'filter-buku-kas');
+
+test('filter buku kas - user dengan masa aktif kedaluwarsa hanya melihat kas utama dan tambahan gratis milik sendiri', function () {
+    $user = createRegularUserWithBukuKas();
+    $user->update(['masa_aktif' => today()->subDay()]);
+
+    $kasUtama = $user->buku_kas()->firstOrFail();
+    $kasUtama->update(['nama_buku' => 'Kas Utama']);
+    $kasTambahanGratis = \App\Models\BukuKas::factory()->create([
+        'user_id' => $user->id,
+        'nama_buku' => 'Kas Tambahan Gratis',
+    ]);
+    $kasTambahanBerbayar = \App\Models\BukuKas::factory()->create([
+        'user_id' => $user->id,
+        'nama_buku' => 'Kas Tambahan Berbayar',
+    ]);
+
+    // Clear cache
+    \App\Services\OpsiSelectCache::bersihkan('buku-kas', $user->id);
+
+    // Test melalui view HTML: dropdown Kas hanya menampilkan kas utama dan tambahan gratis
+    $html = Livewire::actingAs($user)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->html();
+
+    expect($html)->toContain('Kas Utama')
+        ->toContain('Kas Tambahan Gratis')
+        ->not->toContain('Kas Tambahan Berbayar');
+})
+    ->group('filament', 'transaksi', 'filter-buku-kas');
+
+test('filter buku kas - admin melihat semua kas milik sendiri (tidak dibatasi masa aktif)', function () {
+    $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+    $kasAdmin = \App\Models\BukuKas::factory()->create(['user_id' => $admin->id, 'nama_buku' => 'Kas Admin']);
+    $kasAdmin2 = \App\Models\BukuKas::factory()->create(['user_id' => $admin->id, 'nama_buku' => 'Kas Admin 2']);
+
+    // Clear cache
+    \App\Services\OpsiSelectCache::bersihkan('buku-kas', $admin->id);
+
+    // Test melalui view HTML: dropdown Kas menampilkan semua kas milik admin
+    $html = Livewire::actingAs($admin)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->html();
+
+    expect($html)->toContain('Kas Admin')
+        ->toContain('Kas Admin 2');
+})
+    ->group('filament', 'transaksi', 'filter-buku-kas');

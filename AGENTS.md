@@ -61,6 +61,12 @@ Aturan berikut berlaku untuk seluruh pekerjaan di folder proyek ini dan semua su
 
 - Setiap file Markdown (`.md`) baru harus diletakkan di folder [`docs`](docs), termasuk file rencana atau plan.
 
+## Rencana Pengembangan Fitur
+
+- Jika pengguna meminta rencana pengembangan fitur baru atau fitur lama, buatkan rencana tersebut dalam berupa file Markdown di dalam folder [`docs`](docs).
+- Susun rencana dengan beberapa fase implementasi kegiatan (work breakdown structure) jika diperlukan.
+- Berikan rekomendasi nama branch Git yang tepat untuk pekerjaan tersebut.
+
 ## Git
 
 - Jangan melakukan `git commit` kecuali diminta secara eksplisit oleh pengguna. Perubahan boleh dibuat atau diedit di working tree, tetapi commit harus menunggu instruksi langsung.

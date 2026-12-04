@@ -150,7 +150,7 @@ class ListTransaksis extends ListRecords
 
     public function getBukuKasOptions(): array
     {
-        return Transaksi::opsiBukuKasDefault();
+        return Transaksi::opsiBukuKasTransfer();
     }
 
     public function getDompetOptions(): array
