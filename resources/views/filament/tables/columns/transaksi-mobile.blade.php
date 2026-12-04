@@ -1,11 +1,33 @@
 @php
     $record = $getRecord();
     $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record);
-    $kategori = \App\Filament\Resources\TransaksiResource::getKategoriLabel($record);
     $jenis = $record->labelAktivitas() ?? $record->jenis;
 
     $saldoKasAkhir = $record->saldo;
     $saldoSumberDanaAkhir = $record->saldo_dompet;
+
+    // Menentukan apakah transaksi transfer dan rincian asal-tujuan
+    $isTransfer = str_starts_with($record->jenis, 'Transfer');
+    $transferDetail = null;
+    if ($isTransfer) {
+        if ($record->tipe_transfer === 'dompet') {
+            // Transfer antar sumber dana
+            $pasangan = $record->transfer_code ? $record->pasanganTransfer : collect([$record]);
+            $asal = $pasangan->firstWhere('jenis', 'Transfer Pengeluaran');
+            $tujuan = $pasangan->firstWhere('jenis', 'Transfer Pemasukan');
+            $asalNama = $asal?->labelSumberDanaUntuk(auth()->user()) ?? '—';
+            $tujuanNama = $tujuan?->labelSumberDanaUntuk(auth()->user()) ?? '—';
+            $transferDetail = $asalNama . ' → ' . $tujuanNama;
+        } else {
+            // Transfer antar kas
+            $asal = $record->jenis === 'Transfer Pengeluaran' ? $record->buku_kas : $record->asal_buku_tabungan;
+            $tujuan = $record->jenis === 'Transfer Pemasukan' ? $record->buku_kas : $record->tujuan_buku_tabungan;
+            $asalNama = $asal?->nama_buku ?? '—';
+            $tujuanNama = $tujuan?->nama_buku ?? '—';
+            $transferDetail = $asalNama . ' → ' . $tujuanNama;
+        }
+    }
+    $tanggalFormatted = date('d M Y, H:i', strtotime($record->tanggal));
 @endphp
 
 <div
@@ -18,18 +40,6 @@
             <div class="text-sm font-semibold leading-5 text-gray-900 dark:text-white">
                 {{ $jenis }}
             </div>
-
-            <div class="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-                <span class="font-medium text-gray-600 dark:text-gray-300">
-                    {{ $kategori ?: 'Tanpa kategori' }}
-                </span>
-
-                <span class="text-gray-300 dark:text-gray-600">•</span>
-
-                <span>
-                    {{ date('d M Y, H:i', strtotime($record->tanggal)) }}
-                </span>
-            </div>
         </div>
 
         <div class="shrink-0 text-right">
@@ -37,6 +47,25 @@
                 Rp {{ number_format((float) $record->nominal, 0, ',', '.') }}
             </div>
         </div>
+    </div>
+
+    {{-- Detail Transfer / Kategori & Tanggal --}}
+    <div class="mt-1 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+        @if ($isTransfer && $transferDetail)
+            {{-- Transfer: Tampilkan tipe transfer + asal → tujuan + tanggal --}}
+            @if ($record->tipe_transfer === 'dompet')
+                Transfer Sumber Dana: {{ $transferDetail }} | {{ $tanggalFormatted }}
+            @else
+                Transfer Kas: {{ $transferDetail }} | {{ $tanggalFormatted }}
+            @endif
+        @else
+            {{-- Non-transfer: Tampilkan kategori + tanggal --}}
+            <span class="font-medium text-gray-600 dark:text-gray-300">
+                {{ \App\Filament\Resources\TransaksiResource::getKategoriLabel($record) ?: 'Tanpa kategori' }}
+            </span>
+            <span class="text-gray-300 dark:text-gray-600 mx-1.5">•</span>
+            <span>{{ $tanggalFormatted }}</span>
+        @endif
     </div>
 
     {{-- Deskripsi --}}
@@ -52,33 +81,8 @@
         </div>
     @endif
 
-    {{-- Sumber transaksi --}}
-    <div class="mt-1 space-y-0.5 text-[11px] leading-4">
-        @if ($record->tipe_transfer !== 'dompet')
-            <div class="flex items-baseline gap-1.5">
-                <span class="shrink-0 whitespace-nowrap text-gray-400 dark:text-gray-500">
-                    Kas:
-                </span>
-
-                <span class="min-w-0 truncate font-medium text-gray-700 dark:text-gray-300">
-                    {{ $record->buku_kas?->nama_buku ?? '-' }}
-                </span>
-            </div>
-        @endif
-
-        <div class="flex items-baseline gap-1.5">
-            <span class="shrink-0 whitespace-nowrap text-gray-400 dark:text-gray-500">
-                Sumber Dana:
-            </span>
-
-            <span class="min-w-0 truncate font-medium text-gray-700 dark:text-gray-300">
-                {{ $record->sumberDana?->nama_dompet ?? '-' }}
-            </span>
-        </div>
-    </div>
-
     {{-- Saldo --}}
-    @if ($filterKasAktif && $record->tipe_transfer !== 'dompet')
+    @if ($filterKasAktif && !$isTransfer && $record->tipe_transfer !== 'dompet')
         <div class="mt-1.5 flex items-center justify-between gap-2 border-t border-gray-200/70 pt-1.5 dark:border-gray-700">
             <span class="text-[10px] text-gray-500 dark:text-gray-400">
                 Saldo Kas
@@ -88,7 +92,7 @@
                 Rp {{ number_format((float) $saldoKasAkhir, 0, ',', '.') }}
             </span>
         </div>
-    @elseif ($filterSumberDanaAktif)
+    @elseif ($filterSumberDanaAktif && !$isTransfer)
         <div class="mt-1.5 flex items-center justify-between gap-2 border-t border-gray-200/70 pt-1.5 dark:border-gray-700">
             <span class="text-[10px] text-gray-500 dark:text-gray-400">
                 Saldo Sumber Dana

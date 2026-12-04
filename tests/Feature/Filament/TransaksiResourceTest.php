@@ -343,10 +343,7 @@ test('daftar transaksi mobile menampilkan ringkasan tanpa kolom desktop', functi
         ->toContain('data-tone="success"')
         ->toContain('transaction-mobile-summary')
         ->toContain('Rp 123.456')
-        ->toContain('Kas:')
-        ->toContain($bukuKas->nama_buku)
-        ->toContain('Sumber Dana:')
-        ->toContain($sumberDana->nama_dompet)
+        ->toContain('Tanpa kategori')
         ->toContain('fi-ta-table-stacked-on-mobile');
 
     expect(Livewire::actingAs($user)->test(ListTransaksis::class)->instance()->getTable()->getRecordAction($transaksi))
