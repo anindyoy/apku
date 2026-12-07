@@ -77,33 +77,29 @@ Saldo nol tidak memerlukan pilihan sumber saldo. Saldo awal negatif tidak diduku
 - Uji hak akses kolaborasi, interaksi form, serta tutorial setelah diperbarui.
 - Test lokal Artisan wajib `--filter` dan `--parallel`, satu file test per filter; jangan jalankan full suite.
 
-## Fase pengerjaan (5 tahap)
+## Fase pengerjaan (4 tahap implementasi)
 
-### Tahap 1 — Analisis alur dan keputusan produk
+Analisis alur dan keputusan produk dilakukan di luar tahap implementasi (lihat bagian **Hasil Tahap 1 — Analisis alur dan keputusan produk** di bawah). Implementasi dimulai langsung dari **Tahap 1** berikut.
 
-- Petakan seluruh jalur pembuatan kas/sumber dana, layanan saldo/transfer, policy, kuota, serta test yang sudah ada.
-- Putuskan apakah onboarding memakai alur yang sama, pilihan pemasukan default/wajib, penggunaan kategori, dan kebijakan saldo asal tidak cukup.
-- Pastikan aturan transfer dan rumus pemeriksaan keseimbangan yang berlaku tidak berubah tanpa keputusan eksplisit.
-
-### Tahap 2 — Layanan atomik dan validasi server
+### Tahap 1 — Layanan atomik dan validasi server
 
 - Rancang atau perluas service untuk membuat entitas baru beserta transaksi pemasukan/transfer sebagai satu operasi database.
 - Terapkan otorisasi, validasi nominal, status aktif, kuota, kepemilikan, dan penguncian saldo asal sesuai aturan yang berlaku.
 - Pastikan kegagalan menggulung balik seluruh pembuatan entitas, transaksi, dan perubahan saldo.
 
-### Tahap 3 — Form pembuatan dan integrasi semua jalur
+### Tahap 2 — Form pembuatan dan integrasi semua jalur
 
 - Tambahkan pilihan pemasukan atau transfer pada form tambah kas dan sumber dana, berikut pemilih entitas asal yang relevan.
 - Tampilkan dan wajibkan field kondisional saat saldo awal bukan nol; saldo nol tetap dapat dibuat tanpa transaksi tambahan.
-- Integrasikan halaman Pengaturan, tambah cepat dari form transaksi, dan onboarding sesuai keputusan Tahap 1.
+- Integrasikan halaman Pengaturan, tambah cepat dari form transaksi, dan onboarding sesuai keputusan analisis.
 
-### Tahap 4 — Pengujian dan dokumentasi pengguna
+### Tahap 3 — Pengujian dan dokumentasi pengguna
 
 - Tambahkan serta jalankan test terfokus untuk alur pemasukan/transfer, validasi, otorisasi, kuota, saldo nol, dan rollback atomik.
 - Perbarui `resources/content/tutorial.json` dan jalankan test tutorial terkait.
 - Perbarui `FITUR_APLIKASI.md`, termasuk Skema database jika ada migrasi.
 
-### Tahap 5 — Verifikasi akhir dan penyelesaian
+### Tahap 4 — Verifikasi akhir dan penyelesaian
 
 - Jalankan test terkait dengan filter satu file dan `--parallel`; jangan menjalankan full suite lokal.
 - Tinjau diff dan pastikan saldo hanya berubah melalui service transaksi, tidak ada jalur pembuatan yang terlewat, serta istilah UI memakai Sumber Dana.

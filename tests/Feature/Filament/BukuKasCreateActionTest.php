@@ -50,14 +50,16 @@ test('action membuat buku kas mencatat saldo awal pada dompet default', function
             'nama_buku' => 'Kas Proyek',
             'saldo' => 50000,
             'description' => 'Dana proyek',
+            'cara_saldo_awal' => 'pemasukan',
+            'asal_id' => $dompet->id,
         ])
         ->assertHasNoActionErrors();
 
     $bukuKas = $user->buku_kas()->where('nama_buku', 'Kas Proyek')->firstOrFail();
     $transaksi = Transaksi::where('buku_kas_id', $bukuKas->id)->firstOrFail();
 
-    expect($bukuKas->saldo)->toBe(50000)
+    expect($bukuKas->fresh()->saldo)->toBe(50000)
         ->and($dompet->fresh()->saldo)->toBe(150000)
         ->and($transaksi->dompet_id)->toBe($dompet->id)
-        ->and($transaksi->deskripsi)->toBe('Kas baru dibuat');
+        ->and($transaksi->deskripsi)->toBe('Dana proyek');
 })->group('filament', 'buku-kas');

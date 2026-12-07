@@ -146,44 +146,57 @@ trait HasTambahTransaksiAction
         $user = auth()->user();
         abort_unless($this->dapatMenambahKasDompetDariForm() && $user->dapatMembuatBukuKas(), 403);
 
-        $bukuKas = BukuKas::create([
-            'user_id' => $user->id,
-            'nama_buku' => trim((string) $data['nama_buku']),
-            'saldo' => 0,
-            'description' => $data['description'] ?? null,
-        ]);
+        $saldoAwal = (int) ($data['saldo'] ?? 0);
+        $caraSaldoAwal = $data['cara_saldo_awal'] ?? null;
+        $asalId = $data['asal_id'] ?? null;
+        $deskripsi = $data['description'] ?? 'Kas baru dibuat';
 
-        $kategori = (array) ($data['kategori'] ?? []);
-        if (! empty($kategori)) {
-            app(KategoriService::class)->hubungkanKasKeKategori($bukuKas, $kategori);
-        } elseif ((bool) ($data['hubungkan_kategori'] ?? false)) {
-            app(KategoriService::class)->hubungkanSemuaKategoriPemilik($bukuKas);
-        }
-
-        $dompet = Dompet::findOrFail($user->idDompetUtama());
-        app(TransaksiService::class)->buatSaldoAwal(
+        // Gunakan service atomik untuk membuat kas beserta transaksi saldo awal
+        $result = app(TransaksiService::class)->buatBukuKasDenganSaldoAwal(
             $user,
-            $bukuKas,
-            $dompet,
-            (int) $data['saldo'],
-            'Kas baru dibuat',
+            [
+                'nama_buku' => trim((string) $data['nama_buku']),
+                'is_tabungan' => $data['is_tabungan'] ?? false,
+                'goal' => $data['goal'] ?? null,
+                'tanggal_goal' => $data['tanggal_goal'] ?? null,
+                'description' => $deskripsi,
+                'kategori' => $data['kategori'] ?? null,
+                'hubungkan_kategori' => $data['hubungkan_kategori'] ?? false,
+            ],
+            $caraSaldoAwal ?? 'pemasukan',
+            $asalId,
+            $saldoAwal,
+            $deskripsi,
         );
 
-        return $bukuKas->getKey();
+        return $result['buku_kas']->getKey();
     }
 
     private function buatDompetDariForm(array $data): int
     {
         $user = auth()->user();
-        abort_unless($this->dapatMenambahKasDompetDariForm() && $user->dapatMembuatDompet(), 403);
+        abort_unless($this->dapatMenambahKasDompetDariForm() && $user->dapatMembuatSumberDana(), 403);
 
-        return Dompet::create([
-            'user_id' => $user->id,
-            'nama_dompet' => trim((string) $data['nama_dompet']),
-            'saldo' => 0,
-            'is_default' => false,
-            'description' => $data['description'] ?? null,
-        ])->getKey();
+        $saldoAwal = (int) ($data['saldo'] ?? 0);
+        $caraSaldoAwal = $data['cara_saldo_awal'] ?? null;
+        $asalId = $data['asal_id'] ?? null;
+        $deskripsi = $data['description'] ?? 'Sumber dana baru dibuat';
+
+        // Gunakan service atomik untuk membuat sumber dana beserta transaksi saldo awal
+        $result = app(TransaksiService::class)->buatSumberDanaDenganSaldoAwal(
+            $user,
+            [
+                'nama_dompet' => trim((string) $data['nama_dompet']),
+                'jenis' => $data['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
+                'description' => $deskripsi,
+            ],
+            $caraSaldoAwal ?? 'pemasukan',
+            $asalId,
+            $saldoAwal,
+            $deskripsi,
+        );
+
+        return $result['sumber_dana']->getKey();
     }
 
     private function buatKategoriDariForm(array $data): int

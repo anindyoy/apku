@@ -5,7 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Forms\KomponenNominal;
 use App\Filament\Resources\LanggananResource;
 use App\Models\BukuKas;
-use App\Models\Dompet;
+use App\Models\SumberDana;
 use App\Models\PaketLangganan;
 use App\Services\KategoriService;
 use App\Services\TransaksiService;
@@ -49,7 +49,7 @@ class Onboarding extends Page implements HasForms
 
     public function mount(): void
     {
-        if (auth()->user()->buku_kas()->exists() && auth()->user()->dompet()->exists()) {
+        if (auth()->user()->buku_kas()->exists() && auth()->user()->sumberDana()->exists()) {
             $this->redirect($this->tujuanSetelahOnboarding(), navigate: true);
 
             return;
@@ -143,30 +143,40 @@ class Onboarding extends Page implements HasForms
         $user = auth()->user();
 
         $simpanPengaturan = function () use ($data, $user): void {
-            $bukuKas = BukuKas::create([
-                'user_id' => $user->id,
-                'nama_buku' => $data['nama_buku'],
-                'description' => $data['description'] ?: null,
-                'saldo' => 0,
-                'is_default' => true,
-            ]);
-
-            $dompet = Dompet::create([
+            // Buat Sumber Dana terlebih dahulu dengan saldo 0
+            $sumberDana = SumberDana::create([
                 'user_id' => $user->id,
                 'nama_dompet' => $data['nama_dompet'],
                 'jenis' => 'tunai',
                 'saldo' => 0,
                 'is_default' => true,
-                // Komentar kode boleh menyebut istilah lama; teks UI memakai sumber dana.
                 'description' => 'Sumber dana utama',
             ]);
 
-            app(TransaksiService::class)->buatSaldoAwal(
-                $user,
-                $bukuKas,
-                $dompet,
-                (int) $data['saldo_awal'],
-            );
+            // Buat Buku Kas beserta transaksi saldo awal secara atomik
+            $saldoAwal = (int) $data['saldo_awal'];
+            if ($saldoAwal > 0) {
+                $result = app(TransaksiService::class)->buatBukuKasDenganSaldoAwal(
+                    $user,
+                    [
+                        'nama_buku' => $data['nama_buku'],
+                        'description' => $data['description'] ?: null,
+                    ],
+                    'pemasukan',
+                    $sumberDana->id,
+                    $saldoAwal,
+                    'Saldo awal',
+                );
+                $bukuKas = $result['buku_kas'];
+            } else {
+                $bukuKas = BukuKas::create([
+                    'user_id' => $user->id,
+                    'nama_buku' => $data['nama_buku'],
+                    'description' => $data['description'] ?: null,
+                    'saldo' => 0,
+                    'is_default' => true,
+                ]);
+            }
 
             foreach (['Pemasukan' => 'kategori_pemasukan', 'Pengeluaran' => 'kategori_pengeluaran'] as $tipe => $field) {
                 foreach ($data[$field] as $kategori) {

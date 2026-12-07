@@ -293,12 +293,21 @@ test('buku kas resource menggunakan label kas', function () {
 
 test('buku kas resource dapat membuat record baru', function () {
     $user = createRegularUserWithBukuKas();
+    // Pastikan user memiliki sumber dana default (createRegularUserWithBukuKas hanya membuat BukuKas)
+    $dompet = \App\Models\SumberDana::factory()->create([
+        'user_id' => $user->id,
+        'nama_dompet' => 'Cash',
+        'saldo' => 0,
+        'is_default' => true,
+    ]);
 
     Livewire::actingAs($user)
         ->test(CreateBukuKas::class)
         ->assertSuccessful()
         ->set('data.nama_buku', 'Kas Baru')
         ->set('data.saldo', 50000)
+        ->set('data.cara_saldo_awal', 'pemasukan')
+        ->set('data.asal_id', $dompet->id)
         ->call('create')
         ->assertHasNoErrors();
 

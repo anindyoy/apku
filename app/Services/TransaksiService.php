@@ -459,4 +459,216 @@ class TransaksiService
             ? -$transaksi->nominal
             : $transaksi->nominal;
     }
+
+    /**
+     * Membuat Buku Kas baru beserta transaksi saldo awal secara atomik.
+     *
+     * @param  string  $caraSaldoAwal  'pemasukan' atau 'transfer_kas'
+     * @param  int|null  $asalId  ID sumber dana (untuk pemasukan) atau ID buku kas asal (untuk transfer)
+     * @return array{buku_kas: BukuKas, transaksi: Transaksi|null}
+     */
+    public function buatBukuKasDenganSaldoAwal(
+        User $user,
+        array $dataBukuKas,
+        string $caraSaldoAwal,
+        ?int $asalId,
+        int $nominal,
+        ?string $deskripsi = null,
+    ): array {
+        abort_unless($user->dapatMembuatBukuKas(), 403);
+
+        if ($nominal < 0) {
+            throw ValidationException::withMessages(['nominal' => 'Saldo awal tidak boleh negatif.']);
+        }
+
+        if ($nominal > 0 && ! in_array($caraSaldoAwal, ['pemasukan', 'transfer_kas'], true)) {
+            throw ValidationException::withMessages(['cara_saldo_awal' => 'Cara memperoleh saldo tidak valid.']);
+        }
+
+        if ($nominal > 0 && ! $asalId) {
+            throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
+        }
+
+        return DB::transaction(function () use ($user, $dataBukuKas, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
+            // Validasi kuota dan buat Buku Kas dengan saldo 0
+            $bukuKas = BukuKas::withoutGlobalScopes()->lockForUpdate()->firstOrFail(); // Dummy query untuk lock
+            $bukuKas = BukuKas::create([
+                'user_id' => $user->id,
+                'nama_buku' => $dataBukuKas['nama_buku'],
+                'is_tabungan' => $dataBukuKas['is_tabungan'] ?? false,
+                'goal' => $dataBukuKas['goal'] ?? null,
+                'tanggal_goal' => $dataBukuKas['tanggal_goal'] ?? null,
+                'description' => $dataBukuKas['description'] ?? null,
+                'saldo' => 0,
+                'is_default' => ! $user->buku_kas()->aktif()->exists(),
+            ]);
+
+            // Hubungkan kategori jika ada
+            $kategori = (array) ($dataBukuKas['kategori'] ?? []);
+            if (! empty($kategori)) {
+                app(\App\Services\KategoriService::class)->hubungkanKasKeKategori($bukuKas, $kategori);
+            } elseif ((bool) ($dataBukuKas['hubungkan_kategori'] ?? false)) {
+                app(\App\Services\KategoriService::class)->hubungkanSemuaKategoriPemilik($bukuKas);
+            }
+
+            $transaksi = null;
+
+            if ($nominal > 0) {
+                if ($caraSaldoAwal === 'pemasukan') {
+                    // Pemasukan: pilih sumber dana penerima
+                    $sumberDana = SumberDana::withoutGlobalScopes()
+                        ->whereKey($asalId)
+                        ->where('user_id', $user->id)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+                    $transaksi = $this->buatSaldoAwal(
+                        $user,
+                        $bukuKas,
+                        $sumberDana,
+                        $nominal,
+                        $deskripsi ?? 'Saldo awal kas baru (pemasukan)',
+                    );
+                } elseif ($caraSaldoAwal === 'transfer_kas') {
+                    // Transfer dari kas lain: pilih kas asal
+                    $bukuKasAsal = BukuKas::withoutGlobalScopes()
+                        ->whereKey($asalId)
+                        ->where('user_id', $user->id)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    if ($bukuKasAsal->is($bukuKas)) {
+                        throw ValidationException::withMessages(['asal_id' => 'Kas asal harus berbeda dari kas baru.']);
+                    }
+
+                    // Gunakan sumber dana utama user untuk transfer kas
+                    $sumberDana = SumberDana::withoutGlobalScopes()
+                        ->where('user_id', $user->id)
+                        ->where('is_default', true)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKasAsal, $sumberDana);
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+                    $transfer = $this->transferBukuKas(
+                        $user,
+                        $bukuKasAsal,
+                        $bukuKas,
+                        $sumberDana,
+                        $sumberDana,
+                        $nominal,
+                        now(),
+                        $deskripsi ?? 'Saldo awal kas baru (transfer dari kas lain)',
+                    );
+
+                    $transaksi = $transfer['masuk']; // Return transaksi pemasukan di kas baru
+                }
+            }
+
+            return ['buku_kas' => $bukuKas, 'transaksi' => $transaksi];
+        });
+    }
+
+    /**
+     * Membuat Sumber Dana baru beserta transaksi saldo awal secara atomik.
+     *
+     * @param  string  $caraSaldoAwal  'pemasukan' atau 'transfer_dompet'
+     * @param  int|null  $asalId  ID buku kas (untuk pemasukan) atau ID sumber dana asal (untuk transfer)
+     * @return array{sumber_dana: SumberDana, transaksi: Transaksi|null}
+     */
+    public function buatSumberDanaDenganSaldoAwal(
+        User $user,
+        array $dataSumberDana,
+        string $caraSaldoAwal,
+        ?int $asalId,
+        int $nominal,
+        ?string $deskripsi = null,
+    ): array {
+        abort_unless($user->dapatMembuatSumberDana(), 403);
+
+        if ($nominal < 0) {
+            throw ValidationException::withMessages(['nominal' => 'Saldo awal tidak boleh negatif.']);
+        }
+
+        if ($nominal > 0 && ! in_array($caraSaldoAwal, ['pemasukan', 'transfer_dompet'], true)) {
+            throw ValidationException::withMessages(['cara_saldo_awal' => 'Cara memperoleh saldo tidak valid.']);
+        }
+
+        if ($nominal > 0 && ! $asalId) {
+            throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
+        }
+
+        return DB::transaction(function () use ($user, $dataSumberDana, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
+            // Validasi kuota dan buat Sumber Dana dengan saldo 0
+            $sumberDana = SumberDana::create([
+                'user_id' => $user->id,
+                'nama_dompet' => $dataSumberDana['nama_dompet'],
+                'jenis' => $dataSumberDana['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
+                'description' => $dataSumberDana['description'] ?? null,
+                'saldo' => 0,
+                'is_default' => ! $user->sumberDana()->aktif()->exists(),
+            ]);
+
+            $transaksi = null;
+
+            if ($nominal > 0) {
+                if ($caraSaldoAwal === 'pemasukan') {
+                    // Pemasukan: pilih kas penerima
+                    $bukuKas = BukuKas::withoutGlobalScopes()
+                        ->whereKey($asalId)
+                        ->where('user_id', $user->id)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+                    $transaksi = $this->buatSaldoAwal(
+                        $user,
+                        $bukuKas,
+                        $sumberDana,
+                        $nominal,
+                        $deskripsi ?? 'Saldo awal sumber dana baru (pemasukan)',
+                    );
+                } elseif ($caraSaldoAwal === 'transfer_dompet') {
+                    // Transfer dari sumber dana lain: pilih sumber dana asal
+                    $sumberDanaAsal = SumberDana::withoutGlobalScopes()
+                        ->whereKey($asalId)
+                        ->where('user_id', $user->id)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    if ($sumberDanaAsal->is($sumberDana)) {
+                        throw ValidationException::withMessages(['asal_id' => 'Sumber dana asal harus berbeda dari sumber dana baru.']);
+                    }
+
+                    // Gunakan kas utama user untuk transfer dompet
+                    $bukuKas = BukuKas::withoutGlobalScopes()
+                        ->where('user_id', $user->id)
+                        ->where('is_default', true)
+                        ->where('is_active', true)
+                        ->firstOrFail();
+
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDanaAsal);
+                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+                    $transfer = app(\App\Services\TransferDompetService::class)->transfer(
+                        $user,
+                        $sumberDanaAsal,
+                        $sumberDana,
+                        $bukuKas,
+                        $nominal,
+                        now(),
+                        $deskripsi ?? 'Saldo awal sumber dana baru (transfer dari sumber dana lain)',
+                    );
+
+                    $transaksi = $transfer['masuk']; // Return transaksi pemasukan di sumber dana baru
+                }
+            }
+
+            return ['sumber_dana' => $sumberDana, 'transaksi' => $transaksi];
+        });
+    }
 }

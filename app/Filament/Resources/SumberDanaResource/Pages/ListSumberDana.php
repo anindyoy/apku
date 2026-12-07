@@ -7,6 +7,7 @@ use App\Filament\Concerns\HasAuditSaldoAction;
 use App\Filament\Resources\AuditSaldoDompetResource;
 use App\Filament\Resources\SumberDanaResource;
 use App\Services\KuotaAkun;
+use App\Services\TransaksiService;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -19,6 +20,13 @@ class ListSumberDana extends ListRecords
     use HasAuditSaldoAction;
 
     protected static string $resource = SumberDanaResource::class;
+
+    // Properti untuk menyimpan data saldo awal dari form
+    public ?string $caraSaldoAwal = null;
+    public ?int $asalId = null;
+    public int $saldoAwal = 0;
+    public ?string $deskripsiSaldoAwal = null;
+    public ?array $dataSumberDana = null;
 
     public function getSubheading(): Htmlable
     {
@@ -57,7 +65,53 @@ class ListSumberDana extends ListRecords
                     $data['user_id'] = auth()->id();
                     $data['is_default'] = ! auth()->user()->sumberDana()->aktif()->exists();
 
+                    // Simpan data saldo awal dan data sumber dana untuk diproses di after()
+                    $this->caraSaldoAwal = $data['cara_saldo_awal'] ?? null;
+                    $this->asalId = $data['asal_id'] ?? null;
+                    $this->saldoAwal = (int) ($data['saldo'] ?? 0);
+                    $this->deskripsiSaldoAwal = $data['description'] ?? 'Sumber dana baru dibuat';
+                    // Simpan data sumber dana lengkap untuk service atomik
+                    $this->dataSumberDana = [
+                        'nama_dompet' => $data['nama_dompet'],
+                        'jenis' => $data['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
+                        'description' => $data['description'] ?? null,
+                    ];
+
+                    // Unset field yang bukan kolom sumber_dana (kecuali saldo yang perlu default 0)
+                    unset($data['cara_saldo_awal'], $data['asal_id']);
+                    $data['saldo'] = 0; // Default 0, akan diupdate oleh transaksi
+
                     return $data;
+                })
+                ->after(function ($record): void {
+                    // Proses saldo awal melalui service atomik
+                    if ($this->saldoAwal > 0 && $this->caraSaldoAwal && $this->asalId) {
+                        app(TransaksiService::class)->buatSumberDanaDenganSaldoAwal(
+                            auth()->user(),
+                            $this->dataSumberDana, // Data sumber dana lengkap dari form
+                            $this->caraSaldoAwal,
+                            $this->asalId,
+                            $this->saldoAwal,
+                            $this->deskripsiSaldoAwal,
+                        );
+                    } elseif ($this->saldoAwal > 0) {
+                        // Fallback: gunakan buku kas default (untuk kompatibilitas jika form tidak mengirim cara_saldo_awal)
+                        $bukuKas = \App\Models\BukuKas::withoutGlobalScopes()
+                            ->where('user_id', auth()->id())
+                            ->where('is_default', true)
+                            ->where('is_active', true)
+                            ->firstOrFail();
+                        app(TransaksiService::class)->buatSaldoAwal(
+                            auth()->user(),
+                            $bukuKas,
+                            $record,
+                            $this->saldoAwal,
+                            $this->deskripsiSaldoAwal,
+                        );
+                    }
+
+                    // Reset saldo ke 0 karena sudah ditangani transaksi
+                    $record->update(['saldo' => 0]);
                 }),
         ];
     }

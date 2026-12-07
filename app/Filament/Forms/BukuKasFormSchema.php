@@ -4,11 +4,13 @@ namespace App\Filament\Forms;
 
 use App\Models\BukuKas;
 use App\Models\Kategori;
+use App\Models\SumberDana;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use App\Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
@@ -32,6 +34,46 @@ class BukuKasFormSchema
             ->get()
             ->mapWithKeys(fn (Kategori $kategori): array => [
                 $kategori->id => $kategori->nama.' ('.$kategori->tipe.')',
+            ])
+            ->all();
+    }
+
+    /** @return array<int, string> */
+    public static function opsiSumberDana(): array
+    {
+        $userId = auth()->id();
+        if (! $userId) {
+            return [];
+        }
+
+        return SumberDana::withoutGlobalScopes()
+            ->where('user_id', $userId)
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('nama_dompet')
+            ->get()
+            ->mapWithKeys(fn (SumberDana $sd): array => [
+                $sd->id => $sd->nama_dompet,
+            ])
+            ->all();
+    }
+
+    /** @return array<int, string> */
+    public static function opsiBukuKasAsal(): array
+    {
+        $userId = auth()->id();
+        if (! $userId) {
+            return [];
+        }
+
+        return BukuKas::withoutGlobalScopes()
+            ->where('user_id', $userId)
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('nama_buku')
+            ->get()
+            ->mapWithKeys(fn (BukuKas $kas): array => [
+                $kas->id => $kas->nama_buku,
             ])
             ->all();
     }
@@ -134,7 +176,46 @@ class BukuKasFormSchema
                 TextInput::make('saldo')
                     ->required()
                     ->placeholder('Contoh: 500.000')
+                    ->live()
+                    ->afterStateUpdated(function (Get $get, Set $set, $state): void {
+                        $saldo = (int) KomponenNominal::bersihkanKeInteger($state);
+                        $set('cara_saldo_awal', $saldo > 0 ? 'pemasukan' : null);
+                        // Biarkan default asal_id menangani nilai (pertama sumber dana untuk pemasukan)
+                    })
             ),
+
+            // Pilihan cara memperoleh saldo awal (hanya tampil saat saldo > 0 dan membuat kas baru)
+            Radio::make('cara_saldo_awal')
+                ->label('Cara memperoleh saldo awal')
+                ->options([
+                    'pemasukan' => 'Pemasukan baru',
+                    'transfer_kas' => 'Pindahkan dari kas lain',
+                ])
+                ->default('pemasukan')
+                ->live()
+                ->visible(fn (Get $get, ?BukuKas $record): bool => $record === null && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->required(fn (Get $get, ?BukuKas $record): bool => $record === null && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->columnSpanFull()
+                ->helperText('Pilih sumber saldo awal untuk kas baru.'),
+
+            // Pilih sumber dana untuk pemasukan
+            Select::make('asal_id')
+                ->label(fn (Get $get): string => $get('cara_saldo_awal') === 'transfer_kas' ? 'Kas asal' : 'Sumber dana penerima')
+                ->options(fn (Get $get): array => $get('cara_saldo_awal') === 'transfer_kas'
+                    ? static::opsiBukuKasAsal()
+                    : static::opsiSumberDana())
+                ->visible(fn (Get $get, ?BukuKas $record): bool => $record === null && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->required(fn (Get $get, ?BukuKas $record): bool => $record === null && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->default(fn (Get $get): ?int =>
+                    (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) === 0
+                        ? null
+                        : ($get('cara_saldo_awal') === 'transfer_kas'
+                            ? (static::opsiBukuKasAsal() ? array_key_first(static::opsiBukuKasAsal()) : null)
+                            : (static::opsiSumberDana() ? array_key_first(static::opsiSumberDana()) : null))
+                )
+                ->helperText(fn (Get $get): string => $get('cara_saldo_awal') === 'transfer_kas'
+                    ? 'Pilih kas asal yang saldonya akan dipindahkan ke kas baru.'
+                    : 'Pilih sumber dana yang akan menerima pencatatan pemasukan saldo awal.'),
 
             TextInput::make('description')
                 ->maxLength(200)

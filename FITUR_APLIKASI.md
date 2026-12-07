@@ -1,4 +1,4 @@
-# Rangkuman Fitur Aplikasi APKu
+n# Rangkuman Fitur Aplikasi APKu
 
 APKu adalah aplikasi web untuk mencatat dan memantau keuangan pribadi melalui kas dan sumber dana. Aplikasi menyediakan pencatatan transaksi, laporan, pengelolaan utang-piutang, serta administrasi akun.
 
@@ -23,6 +23,8 @@ Aturan bisnis dan pemrosesan data aplikasi.
 
 - Pengaturan awal hanya dapat diakses setelah alamat email pengguna terverifikasi; pengguna baru yang belum verifikasi email diarahkan ke prompt verifikasi email terlebih dahulu tanpa dialihkan paksa ke onboarding.
 - Pengaturan awal disajikan dalam 1 halaman form yang mencakup pembuatan kas utama beserta deskripsi, sumber dana utama, saldo awal, serta kategori pemasukan dan pengeluaran yang sering digunakan.
+- Saat mencatat saldo awal pada kas utama, pengguna memilih **Pemasukan baru** (saldo awal dicatat sebagai transaksi pemasukan pada kas utama dengan sumber dana utama) atau **Transfer dari kas lain** (saldo awal dipindahkan dari kas lain milik pengguna, menciptakan pasangan transfer kas). Pada sumber dana utama, opsi adalah **Pemasukan baru** (pada kas utama dengan sumber dana utama) atau **Transfer dari sumber dana lain** (pindahkan saldo dari sumber dana lain).
+- Opsi default adalah **Pemasukan baru**; opsi transfer hanya muncul jika saldo awal lebih dari nol dan pengguna memiliki kas/sumber dana lain yang dapat dikelola.
 - Setelah pengaturan awal selesai disimpan, pengguna dengan `paket_langganan_dipilih_id` yang masih aktif diarahkan ke halaman Langganan dengan modal Konfirmasi order terbuka (`Langganan?paket={id}`); tanpa pilihan valid, tujuan default dasbor dipakai. Paket yang dinonaktifkan selama onboarding diabaikan tanpa menggagalkan onboarding.
 
 ### 3. Pengelolaan transaksi
@@ -101,6 +103,8 @@ Aturan bisnis dan pemrosesan data aplikasi.
 - Kas yang masih memiliki emas hanya dapat dihapus setelah tabungan emasnya ikut dipindahkan ke kas lain milik pengguna yang sama.
 - Tanggal pembelian tabungan emas menggunakan `created_at` dan tidak boleh di masa depan. Total gram per kas tetap menghitung seluruh tabungan dalam kas saat pencarian atau pergantian halaman.
 - Perhitungan nilai emas tidak mencatat perubahan harga sebagai transaksi.
+- Saat membuat kas baru dengan saldo awal lebih dari nol, pengguna memilih cara pencatatan saldo awal: **Pemasukan baru** (saldo awal dicatat sebagai transaksi pemasukan pada kas baru dengan sumber dana yang dipilih, default sumber dana utama) atau **Transfer dari kas lain** (saldo awal dipindahkan dari kas lain milik pengguna, menciptakan pasangan transfer kas asal dan kas baru). Opsi transfer hanya tersedia jika pengguna memiliki kas lain yang dapat dikelola.
+- Kas yang dibuat dari form transaksi maupun halaman Kas mencatat saldo awal sebagai transaksi dengan deskripsi **Kas baru dibuat** untuk opsi Pemasukan baru, atau menciptakan pasangan transfer untuk opsi Transfer dari kas lain.
 
 ### 5. Sumber Dana
 
@@ -118,6 +122,8 @@ Aturan bisnis dan pemrosesan data aplikasi.
 - Sumber dana tanpa selisih tetap tercatat dalam riwayat pencocokan tanpa membuat transaksi penyesuaian.
 - Seluruh penyesuaian dalam satu pencocokan disimpan secara atomik dan dibatalkan jika saldo berubah selama proses pencocokan.
 - Transaksi penyesuaian saldo tidak dapat diubah atau dihapus langsung. Koreksi dilakukan melalui pencocokan baru agar jejak rekonsiliasi tetap terjaga.
+- Saat membuat sumber dana baru dengan saldo awal lebih dari nol, pengguna memilih cara pencatatan saldo awal: **Pemasukan baru** (saldo awal dicatat sebagai transaksi pemasukan pada kas utama dengan sumber dana baru) atau **Transfer dari sumber dana lain** (saldo awal dipindahkan dari sumber dana lain milik pengguna, menciptakan pasangan transfer sumber dana asal dan sumber dana baru). Opsi transfer hanya tersedia jika pengguna memiliki sumber dana lain yang dapat dikelola.
+- Sumber dana yang dibuat dari form transaksi maupun halaman Sumber Dana mencatat saldo awal sebagai transaksi dengan deskripsi **Sumber dana baru dibuat** untuk opsi Pemasukan baru, atau menciptakan pasangan transfer untuk opsi Transfer dari sumber dana lain.
 
 ### 6. Kategori transaksi
 
@@ -220,7 +226,7 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 
 - Pembuatan kas utama beserta deskripsinya.
 - Pembuatan sumber dana utama.
-- Pencatatan saldo awal.
+- Pencatatan saldo awal dengan pilihan **Pemasukan baru** (default, saldo awal dicatat sebagai pemasukan pada kas utama dengan sumber dana utama) atau **Transfer dari kas lain** (untuk kas) / **Transfer dari sumber dana lain** (untuk sumber dana) jika pengguna sudah memiliki entitas lain. Opsi transfer hanya tampil jika saldo awal > 0 dan entitas lain tersedia.
 - Pembuatan kategori pemasukan yang sering digunakan.
 - Pembuatan kategori pengeluaran yang sering digunakan.
 - Setelah form selesai disimpan, pengguna dengan pilihan paket tersimpan yang masih aktif diarahkan ke halaman Langganan dengan modal Konfirmasi order terbuka; tanpa pilihan valid, tujuan default dasbor dipakai.
@@ -228,7 +234,8 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 ### 3. Pengelolaan transaksi
 
 - Menentukan tanggal, kas, sumber dana, nominal, dan deskripsi transaksi. Kategori opsional; pilihannya mengikuti kas yang dipilih dan dikosongkan jika tidak terhubung ke kas baru.
-- Kas yang dibuat dari form transaksi maupun halaman Kas mencatat saldo awal sebagai transaksi dengan deskripsi **Kas baru dibuat**.
+- Kas yang dibuat dari form transaksi maupun halaman Kas mencatat saldo awal dengan pilihan **Pemasukan baru** (default, saldo awal dicatat sebagai pemasukan pada kas baru dengan sumber dana utama) atau **Transfer dari kas lain** (saldo awal dipindahkan dari kas lain milik pengguna, menciptakan pasangan transfer kas asal dan kas baru). Opsi transfer hanya tersedia jika pengguna memiliki kas lain yang dapat dikelola. Deskripsi transaksi pemasukan adalah **Kas baru dibuat**, deskripsi transfer mengikuti nama kas asal.
+- Sumber dana yang dibuat dari form transaksi mencatat saldo awal dengan pilihan **Pemasukan baru** (default, saldo awal dicatat sebagai pemasukan pada kas utama dengan sumber dana baru) atau **Transfer dari sumber dana lain** (saldo awal dipindahkan dari sumber dana lain milik pengguna, menciptakan pasangan transfer sumber dana asal dan sumber dana baru). Opsi transfer hanya tersedia jika pengguna memiliki sumber dana lain yang dapat dikelola. Deskripsi transaksi pemasukan adalah **Sumber dana baru dibuat**, deskripsi transfer mengikuti nama sumber dana asal.
 - Mencatat beberapa transaksi berurutan melalui aksi **Tambah yang lain**.
 - Tombol **Tambah transaksi** tetap tersedia selama pengguna memiliki kas yang dapat dikelola, termasuk ketika daftar difilter ke kas terbatas. Pilihan kas di modal hanya memuat kas yang dapat dikelola; aksi ubah dan hapus tidak tersedia untuk transaksi pada kas terbatas.
 - Pemasukan, pengeluaran, transfer kas, dan transfer sumber dana dicatat melalui satu modal **Tambah transaksi**; pilihan pertama dan jenis awal form adalah Pengeluaran, lalu jenis transaksi menentukan field serta warna form. Form tersusun satu kolom pada layar sempit dan dua kolom pada layar lebar; pilihan jenis transaksi tetap memakai grid dua kolom pada semua ukuran layar, termasuk mobile agar tidak meluap ke samping. Seluruh input dan tombol submit dinonaktifkan sementara ketika perubahan jenis sedang diproses. Transfer kas hanya meminta kas asal dan tujuan, sedangkan transfer sumber dana hanya meminta sumber dana asal dan tujuan.
@@ -277,6 +284,8 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 - Form tabungan emas menempatkan berat gram setelah Kas, tanpa nilai default, dan menerima desimal koma seperti `0,5`. Aksi saldo awal tersedia untuk tabungan yang beratnya masih nol.
 - Halaman kas menyediakan pembuatan, perubahan, pemilihan kas utama/default, dan penghapusan kas; kas berisi transaksi atau emas menyediakan alur pemindahan sebelum penghapusan.
 - Daftar kas dan modal tambah menjelaskan sisa slot atau batas kuota kas aktif untuk pengguna Reguler dalam panel padat berisi satu kalimat. Panel berlatar kuning saat tersisa 1 slot dan merah saat batas tercapai, dengan dukungan mode gelap. Kas bersama dan kas nonaktif tidak mengisi kuota. Saat batas tercapai, daftar menampilkan pesan bahwa pengguna reguler tidak bisa menambah lagi karena kuota sudah terpenuhi dan aksi tambah disembunyikan; validasi server tetap berlaku. Kas nonaktif dapat diaktifkan kembali meskipun kuota aktif penuh. Premium aktif tidak menampilkan pesan kuota dan memiliki slot tidak terbatas, sedangkan Premium kedaluwarsa kembali mengikuti batas Reguler.
+- Saat membuat kas baru dengan saldo awal > 0, modal tambah menampilkan pilihan radio **Cara saldo awal**: **Pemasukan baru** (default, saldo awal dicatat sebagai pemasukan pada kas baru dengan sumber dana yang dipilih, default sumber dana utama) dan **Transfer dari kas lain** (saldo awal dipindahkan dari kas lain milik pengguna, menciptakan pasangan transfer kas asal dan kas baru). Pilihan **Transfer dari kas lain** hanya muncul jika pengguna memiliki kas lain yang dapat dikelola. Pilihan sumber dana untuk Pemasukan baru menggunakan dropdown searchable; pilihan kas asal untuk Transfer menggunakan dropdown searchable.
+- Kas yang dibuat dari form transaksi menggunakan pilihan yang sama: **Pemasukan baru** (default, dengan sumber dana utama) atau **Transfer dari kas lain** (jika tersedia). Deskripsi transaksi pemasukan adalah **Kas baru dibuat**, deskripsi transfer mengikuti nama kas asal.
 
 ### 6. Sumber Dana
 
@@ -289,6 +298,8 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 - Form pencocokan saldo memilih kas utama secara default dan menyediakan saldo riil, tanggal, serta catatan umum opsional. Semua sumber dana yang dapat dikelola ditampilkan, termasuk sumber dana tanpa transaksi. Saldo sumber dana selalu disesuaikan ke saldo riil yang disimpan, apa pun status saklar **Catat transaksi penyesuaian pada kas**. Saklar aktif secara default; saat aktif, kas pencatatan dapat dipilih dan transaksi penyesuaian dibuat untuk selisih. Saat dinonaktifkan, tidak ada transaksi penyesuaian atau perubahan saldo kas, tetapi saldo sumber dana tetap mengikuti saldo riil, termasuk hasil penghitung sumber dana Tunai. Kontrol pencatatan kas berada di bagian bawah form; input catatan sumber dana tidak ditampilkan.
 - Form pencocokan hanya menyediakan penghitung uang kertas dan logam pada sumber dana berjenis **Tunai**; input saldo riil dinonaktifkan saat penghitung digunakan dan saldo riil mengikuti total pecahan saat disimpan, termasuk Rp0 bila tidak ada pecahan yang dihitung. Input pecahan uang kertas tersusun dalam dua kolom pada layar lebar. Total kas dan tombol **Ulangi** berdampingan dalam dua kolom pada layar lebar. Toggle **Uang Logam** menampilkan atau menyembunyikan pecahan koin dan nonaktif secara default. Tombol ulangi mengembalikan hitungan ke awal. Saat penghitung tidak digunakan, saldo riil dapat dimasukkan manual; sumber dana jenis lain selalu menggunakan input manual.
 - Cocokkan Saldo tidak ditampilkan pada navbar. Akses pencocokan tersedia melalui tombol **Cocokkan saldo** dan **Riwayat pencocokan** pada halaman Sumber Dana; daftar riwayat tetap menyediakan tombol **Tambah pencocokan**.
+- Saat membuat sumber dana baru dengan saldo awal > 0, modal tambah menampilkan pilihan radio **Cara saldo awal**: **Pemasukan baru** (default, saldo awal dicatat sebagai pemasukan pada kas utama dengan sumber dana baru) dan **Transfer dari sumber dana lain** (saldo awal dipindahkan dari sumber dana lain milik pengguna, menciptakan pasangan transfer sumber dana asal dan sumber dana baru). Pilihan **Transfer dari sumber dana lain** hanya muncul jika pengguna memiliki sumber dana lain yang dapat dikelola. Pilihan kas untuk Pemasukan baru menggunakan dropdown searchable (default kas utama); pilihan sumber dana asal untuk Transfer menggunakan dropdown searchable.
+- Sumber dana yang dibuat dari form transaksi menggunakan pilihan yang sama: **Pemasukan baru** (default, dengan kas utama) atau **Transfer dari sumber dana lain** (jika tersedia). Deskripsi transaksi pemasukan adalah **Sumber dana baru dibuat**, deskripsi transfer mengikuti nama sumber dana asal.
 
 ### 7. Kategori transaksi
 

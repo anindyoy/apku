@@ -4,8 +4,10 @@ namespace App\Filament\Resources\BukuKasResource\Pages;
 
 use App\Filament\Concerns\CachesResourceListRecords;
 use App\Filament\Resources\BukuKasResource;
+use App\Models\BukuKas;
 use App\Models\Dompet;
 use App\Models\Kategori;
+use App\Models\SumberDana;
 use App\Services\DashboardCache;
 use App\Services\KategoriService;
 use App\Services\KuotaAkun;
@@ -15,6 +17,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Validation\ValidationException;
 
 class ListBukuKas extends ListRecords
 {
@@ -26,6 +29,12 @@ class ListBukuKas extends ListRecords
 
     /** @var array<int, int> */
     public array $kategoriKasBaru = [];
+
+    // Properti untuk menyimpan data saldo awal dari form
+    public ?string $caraSaldoAwal = null;
+    public ?int $asalId = null;
+    public int $saldoAwal = 0;
+    public ?string $deskripsiSaldoAwal = null;
 
     public function getSubheading(): Htmlable
     {
@@ -78,7 +87,16 @@ class ListBukuKas extends ListRecords
                         $this->kategoriKasBaru = array_values(array_map('intval', $kategori));
                     }
                     $this->hubungkanKategoriKasBaru = ! empty($this->kategoriKasBaru);
-                    unset($data['kategori'], $data['hubungkan_kategori'], $data['aktifkan_di_semua_kategori']);
+
+                    // Simpan data saldo awal untuk diproses di after()
+                    $this->caraSaldoAwal = $data['cara_saldo_awal'] ?? null;
+                    $this->asalId = $data['asal_id'] ?? null;
+                    $this->saldoAwal = (int) ($data['saldo'] ?? 0);
+                    $this->deskripsiSaldoAwal = $data['description'] ?? 'Kas baru dibuat';
+
+                    // Unset field yang bukan kolom buku_kas (kecuali saldo yang perlu default 0)
+                    unset($data['kategori'], $data['hubungkan_kategori'], $data['aktifkan_di_semua_kategori'], $data['cara_saldo_awal'], $data['asal_id']);
+                    $data['saldo'] = 0; // Default 0, akan diupdate oleh transaksi
 
                     return $data;
                 })
@@ -87,17 +105,70 @@ class ListBukuKas extends ListRecords
                         app(KategoriService::class)->hubungkanKasKeKategori($record, $this->kategoriKasBaru);
                     }
 
-                    $saldoAwal = (int) $record->saldo;
-                    $record->update(['saldo' => 0]);
-                    $dompet = Dompet::findOrFail(auth()->user()->idDompetUtama());
+                    // Proses saldo awal melalui service atomik
+                    if ($this->saldoAwal > 0 && $this->caraSaldoAwal && $this->asalId) {
+                        $service = app(TransaksiService::class);
+                        $user = auth()->user();
 
-                    app(TransaksiService::class)->buatSaldoAwal(
-                        auth()->user(),
-                        $record,
-                        $dompet,
-                        $saldoAwal,
-                        'Kas baru dibuat',
-                    );
+                        if ($this->caraSaldoAwal === 'pemasukan') {
+                            // Pemasukan baru: catat transaksi pemasukan ke buku kas, saldo bertambah di sumber dana
+                            $sumberDana = SumberDana::withoutGlobalScopes()
+                                ->whereKey($this->asalId)
+                                ->where('user_id', $user->id)
+                                ->where('is_active', true)
+                                ->firstOrFail();
+
+                            $service->buatSaldoAwal(
+                                $user,
+                                $record,
+                                $sumberDana,
+                                $this->saldoAwal,
+                                $this->deskripsiSaldoAwal
+                            );
+                        } elseif ($this->caraSaldoAwal === 'transfer_kas') {
+                            // Transfer dari kas lain: pindahkan saldo dari kas asal ke buku kas baru
+                            $bukuKasAsal = BukuKas::withoutGlobalScopes()
+                                ->whereKey($this->asalId)
+                                ->where('user_id', $user->id)
+                                ->where('is_active', true)
+                                ->firstOrFail();
+
+                            if ($bukuKasAsal->is($record)) {
+                                throw ValidationException::withMessages(['asal_id' => 'Kas asal harus berbeda dari kas baru.']);
+                            }
+
+                            // Gunakan sumber dana utama user untuk transfer kas
+                            $sumberDana = SumberDana::withoutGlobalScopes()
+                                ->where('user_id', $user->id)
+                                ->where('is_default', true)
+                                ->where('is_active', true)
+                                ->firstOrFail();
+
+                            $service->pastikanTujuanDapatDikelola($user, $bukuKasAsal, $sumberDana);
+                            $service->pastikanTujuanDapatDikelola($user, $record, $sumberDana);
+
+                            $service->transferBukuKas(
+                                $user,
+                                $bukuKasAsal,
+                                $record,
+                                $sumberDana,
+                                $sumberDana,
+                                $this->saldoAwal,
+                                now(),
+                                $this->deskripsiSaldoAwal
+                            );
+                        }
+                    } elseif ($this->saldoAwal > 0) {
+                        // Fallback: gunakan sumber dana default (untuk kompatibilitas jika form tidak mengirim cara_saldo_awal)
+                        $dompet = \App\Models\Dompet::findOrFail(auth()->user()->idDompetUtama());
+                        app(TransaksiService::class)->buatSaldoAwal(
+                            auth()->user(),
+                            $record,
+                            $dompet,
+                            $this->saldoAwal,
+                            $this->deskripsiSaldoAwal,
+                        );
+                    }
                 }),
         ];
     }
