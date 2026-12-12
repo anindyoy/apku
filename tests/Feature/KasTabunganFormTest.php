@@ -13,9 +13,10 @@ test('pengguna premium dapat membuat kas tabungan dengan target nominal dan teng
         'masa_aktif' => today()->addMonth(),
     ]);
 
-    Dompet::factory()->create([
+    $sumberDana = Dompet::factory()->create([
         'user_id' => $user->id,
         'nama_dompet' => 'Dompet Utama',
+        'is_default' => true,
     ]);
 
     $deadline = today()->addDays(60);
@@ -28,6 +29,8 @@ test('pengguna premium dapat membuat kas tabungan dengan target nominal dan teng
             'is_tabungan' => true,
             'goal' => 25000000,
             'tanggal_goal' => $deadline->toDateString(),
+            'cara_saldo_awal' => 'pemasukan',
+            'asal_id' => $sumberDana->id,
             'hubungkan_kategori' => false,
         ])
         ->assertHasNoActionErrors();
