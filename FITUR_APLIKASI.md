@@ -356,6 +356,8 @@ Fitur berikut hanya tersedia untuk admin:
 - Submenu **General Setting** (`/app/pengaturan/general-setting`) pada halaman Setting khusus admin menyediakan form kontak admin (WhatsApp) serta saklar aktivasi fitur tabungan emas pengguna (default inactive).
 - Submenu **Pengaturan Trial** pada halaman Setting khusus admin menyediakan saklar program trial dan durasi 1-90 hari (default 30). Mematikan saklar hanya menutup pendaftaran baru tanpa mengganggu trial berjalan.
 - Dashboard admin menampilkan statistik trial: trial aktif, trial berakhir minggu ini, total trial, jumlah konversi, dan persentase konversi. Resource baca-saja **Trial Premium** pada grup Langganan menampilkan pengguna, email, tanggal mulai/berakhir, status, dan konversi beserta filter status serta aksi Batalkan untuk trial aktif.
+- Resource baca-saja **Log Aktivitas** pada grup Langganan menampilkan riwayat perubahan data dari paket `spatie/laravel-activitylog`: pengguna (causer), jenis aktivitas (Dibuat/Diperbarui/Dihapus sebagai badge berwarna), objek yang berubah (nama class dan ID), detail perubahan atribut, serta waktu kejadian, dengan filter jenis aktivitas. Setiap baris memiliki aksi **Lihat** yang membuka halaman detail (`/app/log-aktivitas/{id}`) berisi kartu Detail aktivitas (pengguna, jenis aktivitas, objek, ID objek, nama log, event, waktu, tipe pengguna) dan kartu Perubahan atribut yang menampilkan atribut baru beserta nilai lama. Log dicatat otomatis pada model Sumber Dana, Buku Kas, Kategori, Transaksi, dan Utang/Piutang setiap dibuat, diperbarui, atau dihapus; resource tidak menyediakan aksi tambah, ubah, atau hapus.
+- Entri log aktivitas yang berumur lebih dari 3 bulan (90 hari) dihapus otomatis setiap hari oleh scheduler Laravel melalui command `activitylog:clean` (`--days 90 --force`), sehingga tabel `activity_log` tidak menumpuk data lama.
 
 ### 12. Fitur pendukung
 
@@ -457,6 +459,10 @@ Fitur berikut hanya tersedia untuk admin:
 - `vouchers`: `id`, `label`, `masa_aktif` date nullable terindeks, `jumlah_diskon` unsigned tiny (persen), `dapat_dipakai_berulang` boolean default false, `timestamps`; voucher berulang otomatis menyelaraskan labelnya ke tabel `voucher_codes`.
 - `voucher_codes`: `id`, `voucher_id` FK `vouchers` cascade delete, `code` unik, `timestamps`.
 - `trial_premium`: `id`, `user_id` FK users nullable unik null on delete, `hp_normal(30)` unik, `email_normal(255)` unik, `mulai_pada` date, `berakhir_pada` date, `status(20)` default `aktif` terindeks (`aktif`/`berakhir`/`dikonversi`), `langganan_id` FK `langganans` nullable null on delete, `dikonversi_pada` nullable, `timestamps`, indeks `[status, berakhir_pada]`.
+
+#### Log aktivitas
+
+- `activity_log`: `id`, `log_name(255)` nullable terindeks, `description` text, `subject_type(255)` nullable + `subject_id` nullable terindeks (morph), `event(255)` nullable, `causer_type(255)` nullable + `causer_id` nullable terindeks (morph), `attribute_changes` JSON nullable, `properties` JSON nullable, `timestamps`. Diisi otomatis oleh trait `LogsActivity` pada model Sumber Dana, Buku Kas, Kategori, Transaksi, dan Utang/Piutang.
 
 #### Pengaturan dan tabel framework
 

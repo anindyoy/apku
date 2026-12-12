@@ -14,6 +14,7 @@
         "laravel/framework": "^13.0",
         "laravel/tinker": "^3.0",
         "pxlrbt/filament-spotlight": "^2.0",
+        "spatie/laravel-activitylog": "^5.1",
         "stechstudio/filament-impersonate": "^5.0"
     },
     "require-dev": {

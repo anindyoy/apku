@@ -9,12 +9,20 @@ use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[ScopedBy([UserScope::class])]
 class Kategori extends Model
 {
     /** @use HasFactory<KategoriFactory> */
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    // Mencatat seluruh atribut yang berubah ke activity log.
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logAll()->logOnlyDirty();
+    }
 
     public const TIPE = ['Pemasukan', 'Pengeluaran', 'Semua'];
 

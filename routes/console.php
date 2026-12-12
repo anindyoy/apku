@@ -22,3 +22,9 @@ Schedule::call(fn (): int => Artisan::call('telescope:prune', ['--hours' => 336]
     ->name('telescope:prune')
     ->daily()
     ->withoutOverlapping();
+
+// Hapus log aktivitas yang berumur lebih dari 3 bulan (90 hari).
+Schedule::call(fn (): int => Artisan::call('activitylog:clean', ['--days' => 90, '--force' => true]))
+    ->name('activitylog:clean')
+    ->daily()
+    ->withoutOverlapping();

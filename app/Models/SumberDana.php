@@ -11,12 +11,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[ScopedBy([UserScope::class])]
 class SumberDana extends Model
 {
     /** @use HasFactory<SumberDanaFactory> */
-    use HasFactory, MembersihkanCacheOpsiSelect, SoftDeletes;
+    use HasFactory, MembersihkanCacheOpsiSelect, SoftDeletes, LogsActivity;
+
+    // Mencatat seluruh atribut yang berubah ke activity log.
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logAll()->logOnlyDirty();
+    }
 
     protected $table = 'sumber_dana';
 

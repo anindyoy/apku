@@ -11,12 +11,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[ScopedBy([UserScope::class])]
 class BukuKas extends Model
 {
     /** @use HasFactory<BukuKasFactory> */
-    use HasFactory, MembersihkanCacheOpsiSelect;
+    use HasFactory, MembersihkanCacheOpsiSelect, LogsActivity;
 
     protected $table = 'buku_kas';
 
@@ -25,6 +27,12 @@ class BukuKas extends Model
     protected $attributes = [
         'is_active' => true,
     ];
+
+    // Mencatat seluruh atribut yang berubah ke activity log.
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logAll()->logOnlyDirty();
+    }
 
     protected function casts(): array
     {

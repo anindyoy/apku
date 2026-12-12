@@ -27,13 +27,21 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Filament\Notifications\Notification;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 #[ScopedBy([UserScope::class])]
 #[ObservedBy([UtangPiutangObserver::class])]
 class UtangPiutang extends Model
 {
     /** @use HasFactory<UtangPiutangFactory> */
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    // Mencatat seluruh atribut yang berubah ke activity log.
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logAll()->logOnlyDirty();
+    }
 
     protected $guarded = [];
 
