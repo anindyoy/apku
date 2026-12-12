@@ -2,15 +2,19 @@
 
 namespace App\Services;
 
+use App\Enums\JenisSumberDana;
 use App\Models\BukuKas;
 use App\Models\Kategori;
 use App\Models\SumberDana;
 use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class TransaksiService
 {
@@ -28,8 +32,8 @@ class TransaksiService
         $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
 
         return DB::transaction(function () use ($user, $bukuKas, $sumberDana, $nominal, $deskripsi): Transaksi {
-            $bukuKas = BukuKas::withoutGlobalScopes()->whereKey($bukuKas->id)->lockForUpdate()->firstOrFail();
-            $sumberDana = SumberDana::withoutGlobalScopes()->whereKey($sumberDana->id)->lockForUpdate()->firstOrFail();
+            $bukuKas = $this->kunciSatu(BukuKas::class, $bukuKas->id);
+            $sumberDana = $this->kunciSatu(SumberDana::class, $sumberDana->id);
             $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
             $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
                 'user_id' => $user->id,
@@ -57,26 +61,18 @@ class TransaksiService
         }
 
         // Normalisasi kunci lama dompet_id ke sumber_dana_id untuk kompatibilitas test lama.
-        // Hanya dipetakan bila kunci lama ada agar tidak menyuntik nilai null ke update.
-        if (array_key_exists('dompet_id', $data)) {
-            $data['sumber_dana_id'] ??= $data['dompet_id'];
-            unset($data['dompet_id']);
-        }
-        if (array_key_exists('dompet_id_tujuan', $data)) {
-            $data['sumber_dana_id_tujuan'] ??= $data['dompet_id_tujuan'];
-            unset($data['dompet_id_tujuan']);
-        }
+        $data = $this->normalisasiKunciLama($data);
 
         $bukuKas = BukuKas::withoutGlobalScopes()->findOrFail($data['buku_kas_id']);
         $sumberDana = SumberDana::withoutGlobalScopes()->findOrFail($data['sumber_dana_id']);
         $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-        $this->pastikanKategoriValid($bukuKas, filled($data['kategori_id'] ?? null) ? (int) $data['kategori_id'] : null, $jenis);
+        $this->pastikanKategoriValid($bukuKas, $this->kategoriId($data), $jenis);
 
         return DB::transaction(function () use ($user, $data, $jenis): Transaksi {
-            $bukuKas = BukuKas::withoutGlobalScopes()->whereKey($data['buku_kas_id'])->lockForUpdate()->firstOrFail();
-            $sumberDana = SumberDana::withoutGlobalScopes()->whereKey($data['sumber_dana_id'])->lockForUpdate()->firstOrFail();
+            $bukuKas = $this->kunciSatu(BukuKas::class, $data['buku_kas_id']);
+            $sumberDana = $this->kunciSatu(SumberDana::class, $data['sumber_dana_id']);
             $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-            $this->pastikanKategoriValid($bukuKas, filled($data['kategori_id'] ?? null) ? (int) $data['kategori_id'] : null, $jenis);
+            $this->pastikanKategoriValid($bukuKas, $this->kategoriId($data), $jenis);
 
             $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
                 'user_id' => $user->id,
@@ -84,7 +80,7 @@ class TransaksiService
                 'pengaruhi_saldo' => $data['pengaruhi_saldo'] ?? true,
                 'buku_kas_id' => $bukuKas->id,
                 'sumber_dana_id' => $sumberDana->id,
-                'kategori_id' => filled($data['kategori_id'] ?? null) ? (int) $data['kategori_id'] : null,
+                'kategori_id' => $this->kategoriId($data),
                 'tanggal' => $data['tanggal'] ?? now(),
                 'nominal' => (int) $data['nominal'],
                 'jenis' => $jenis,
@@ -130,23 +126,13 @@ class TransaksiService
         }
 
         return DB::transaction(function () use ($user, $bukuKasAsal, $bukuKasTujuan, $sumberDanaAsal, $sumberDanaTujuan, $nominal, $tanggal, $deskripsi): array {
-            $bukuKas = BukuKas::withoutGlobalScopes()
-                ->whereKey([$bukuKasAsal->id, $bukuKasTujuan->id])
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-            $sumberDana = SumberDana::withoutGlobalScopes()
-                ->whereKey([$sumberDanaAsal->id, $sumberDanaTujuan->id])
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            $kas = $this->kunciBanyak(BukuKas::class, [$bukuKasAsal->id, $bukuKasTujuan->id]);
+            $sumberDana = $this->kunciBanyak(SumberDana::class, [$sumberDanaAsal->id, $sumberDanaTujuan->id]);
 
             if (
-                $bukuKas->count() !== 2
+                $kas->count() !== 2
                 || $sumberDana->count() !== ($sumberDanaAsal->is($sumberDanaTujuan) ? 1 : 2)
-                || $bukuKas->contains(fn (BukuKas $kas): bool => ! $kas->is_active)
+                || $kas->contains(fn (BukuKas $kasItem): bool => ! $kasItem->is_active)
                 || $sumberDana->contains(fn (SumberDana $sumber): bool => ! $sumber->is_active)
             ) {
                 throw new AuthorizationException('Sumber dana atau kas tidak tersedia.');
@@ -186,23 +172,10 @@ class TransaksiService
     public function ubah(User $user, Transaksi $transaksi, array $data): Transaksi
     {
         // Normalisasi kunci lama dompet_id ke sumber_dana_id untuk kompatibilitas test lama.
-        // Hanya dipetakan bila kunci lama ada agar tidak menyuntik nilai null ke update.
-        if (array_key_exists('dompet_id', $data)) {
-            $data['sumber_dana_id'] ??= $data['dompet_id'];
-            unset($data['dompet_id']);
-        }
-        if (array_key_exists('dompet_id_tujuan', $data)) {
-            $data['sumber_dana_id_tujuan'] ??= $data['dompet_id_tujuan'];
-            unset($data['dompet_id_tujuan']);
-        }
+        $data = $this->normalisasiKunciLama($data);
 
         $this->pastikanDapatMengelola($user, $transaksi);
-
-        if ($transaksi->audit_saldo_dompet_detail_id) {
-            throw ValidationException::withMessages([
-                'transaksi' => 'Transaksi penyesuaian saldo tidak dapat diubah. Lakukan pencocokan saldo baru.',
-            ]);
-        }
+        $this->pastikanBukanPenyesuaianSaldo($transaksi, 'diubah');
 
         $proses = function () use ($user, $transaksi, $data): Transaksi {
             $terkunci = Transaksi::withoutGlobalScopes()->whereKey($transaksi->id)->lockForUpdate()->firstOrFail();
@@ -212,28 +185,7 @@ class TransaksiService
                 return $this->ubahPasanganTransfer($user, $terkunci, $data);
             }
 
-            // Kunci tujuan tidak ada di tabel transaksi; buang agar update transaksi biasa tidak error kolom.
-            unset($data['sumber_dana_id_tujuan']);
-
-            $dataBaru = array_merge($terkunci->only([
-                'buku_kas_id', 'sumber_dana_id', 'kategori_id', 'tanggal', 'nominal', 'jenis', 'deskripsi',
-            ]), $data);
-            $bukuKasBaru = BukuKas::withoutGlobalScopes()->whereKey($dataBaru['buku_kas_id'])->lockForUpdate()->firstOrFail();
-            $sumberDanaBaru = SumberDana::withoutGlobalScopes()->whereKey($dataBaru['sumber_dana_id'])->lockForUpdate()->firstOrFail();
-
-            $this->pastikanTujuanDapatDikelola($user, $bukuKasBaru, $sumberDanaBaru);
-            $dataBaru['kategori_id'] = filled($dataBaru['kategori_id'] ?? null) ? (int) $dataBaru['kategori_id'] : null;
-
-            // Pasangan kas dan kategori divalidasi ulang hanya ketika salah satunya berubah.
-            if ((int) $dataBaru['buku_kas_id'] !== (int) $terkunci->buku_kas_id || $dataBaru['kategori_id'] !== ($terkunci->kategori_id === null ? null : (int) $terkunci->kategori_id)) {
-                $this->pastikanKategoriValid($bukuKasBaru, $dataBaru['kategori_id'], $dataBaru['jenis']);
-            }
-
-            $this->balikDampak($terkunci);
-            Transaksi::withoutEvents(fn () => $terkunci->update($dataBaru));
-            $this->terapkanDampak($terkunci->fresh());
-
-            return $terkunci->fresh();
+            return $this->ubahTransaksiBiasa($user, $terkunci, $data);
         };
 
         return DB::transactionLevel() > 0 ? $proses() : DB::transaction($proses);
@@ -242,12 +194,7 @@ class TransaksiService
     public function hapus(User $user, Transaksi $transaksi): bool
     {
         $this->pastikanDapatMengelola($user, $transaksi);
-
-        if ($transaksi->audit_saldo_dompet_detail_id) {
-            throw ValidationException::withMessages([
-                'transaksi' => 'Transaksi penyesuaian saldo tidak dapat dihapus. Lakukan pencocokan saldo baru.',
-            ]);
-        }
+        $this->pastikanBukanPenyesuaianSaldo($transaksi, 'dihapus');
 
         $proses = function () use ($user, $transaksi): bool {
             $query = $transaksi->transfer_code
@@ -272,6 +219,32 @@ class TransaksiService
         return DB::transactionLevel() > 0 ? $proses() : DB::transaction($proses);
     }
 
+    private function ubahTransaksiBiasa(User $user, Transaksi $terkunci, array $data): Transaksi
+    {
+        // Kunci tujuan tidak ada di tabel transaksi; buang agar update transaksi biasa tidak error kolom.
+        unset($data['sumber_dana_id_tujuan']);
+
+        $dataBaru = array_merge($terkunci->only([
+            'buku_kas_id', 'sumber_dana_id', 'kategori_id', 'tanggal', 'nominal', 'jenis', 'deskripsi',
+        ]), $data);
+        $bukuKasBaru = $this->kunciSatu(BukuKas::class, $dataBaru['buku_kas_id']);
+        $sumberDanaBaru = $this->kunciSatu(SumberDana::class, $dataBaru['sumber_dana_id']);
+
+        $this->pastikanTujuanDapatDikelola($user, $bukuKasBaru, $sumberDanaBaru);
+        $dataBaru['kategori_id'] = $this->kategoriId($dataBaru);
+
+        // Pasangan kas dan kategori divalidasi ulang hanya ketika salah satunya berubah.
+        if ((int) $dataBaru['buku_kas_id'] !== (int) $terkunci->buku_kas_id || $dataBaru['kategori_id'] !== ($terkunci->kategori_id === null ? null : (int) $terkunci->kategori_id)) {
+            $this->pastikanKategoriValid($bukuKasBaru, $dataBaru['kategori_id'], $dataBaru['jenis']);
+        }
+
+        $this->balikDampak($terkunci);
+        Transaksi::withoutEvents(fn () => $terkunci->update($dataBaru));
+        $this->terapkanDampak($terkunci->fresh());
+
+        return $terkunci->fresh();
+    }
+
     private function ubahPasanganTransfer(User $user, Transaksi $transaksi, array $data): Transaksi
     {
         $pasangan = Transaksi::withoutGlobalScopes()
@@ -281,14 +254,14 @@ class TransaksiService
             ->get();
 
         if ($pasangan->count() !== 2) {
-            throw new \RuntimeException('Pasangan transaksi transfer tidak lengkap.');
+            throw new RuntimeException('Pasangan transaksi transfer tidak lengkap.');
         }
 
         $keluar = $pasangan->firstWhere('jenis', 'Transfer Pengeluaran');
         $masuk = $pasangan->firstWhere('jenis', 'Transfer Pemasukan');
 
         if (! $keluar || ! $masuk || $keluar->tipe_transfer !== $masuk->tipe_transfer) {
-            throw new \RuntimeException('Pasangan transaksi transfer tidak valid.');
+            throw new RuntimeException('Pasangan transaksi transfer tidak valid.');
         }
 
         $tipeTransfer = $keluar->tipe_transfer ?: 'buku_kas';
@@ -299,15 +272,7 @@ class TransaksiService
         }
 
         // Normalisasi kunci lama dompet_id agar pasangan transfer lama tetap dapat diubah.
-        // Hanya dipetakan bila kunci lama ada agar tidak menyuntik nilai null.
-        if (array_key_exists('dompet_id', $data)) {
-            $data['sumber_dana_id'] ??= $data['dompet_id'];
-            unset($data['dompet_id']);
-        }
-        if (array_key_exists('dompet_id_tujuan', $data)) {
-            $data['sumber_dana_id_tujuan'] ??= $data['dompet_id_tujuan'];
-            unset($data['dompet_id_tujuan']);
-        }
+        $data = $this->normalisasiKunciLama($data);
 
         $kasAsalId = (int) ($data['buku_kas_id'] ?? $keluar->buku_kas_id);
         $kasTujuanId = (int) ($tipeTransfer === 'buku_kas'
@@ -326,18 +291,8 @@ class TransaksiService
             throw ValidationException::withMessages(['sumber_dana_id_tujuan' => 'Sumber dana tujuan harus berbeda dari sumber dana asal.']);
         }
 
-        $kas = BukuKas::withoutGlobalScopes()
-            ->whereKey(array_unique([$kasAsalId, $kasTujuanId]))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
-        $sumberDana = SumberDana::withoutGlobalScopes()
-            ->whereKey(array_unique([$sumberDanaAsalId, $sumberDanaTujuanId]))
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
+        $kas = $this->kunciBanyak(BukuKas::class, array_unique([$kasAsalId, $kasTujuanId]));
+        $sumberDana = $this->kunciBanyak(SumberDana::class, array_unique([$sumberDanaAsalId, $sumberDanaTujuanId]));
 
         foreach ([[$kasAsalId, $sumberDanaAsalId], [$kasTujuanId, $sumberDanaTujuanId]] as [$kasId, $sumberDanaId]) {
             $bukuKas = $kas->get($kasId);
@@ -384,9 +339,7 @@ class TransaksiService
             $queryKas->lockForUpdate();
             $querySumberDana->lockForUpdate();
         }
-        $bukuKas = $queryKas->firstOrFail();
-        $sumberDana = $querySumberDana->firstOrFail();
-        $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+        $this->pastikanTujuanDapatDikelola($user, $queryKas->firstOrFail(), $querySumberDana->firstOrFail());
     }
 
     private function pastikanTujuanDapatDikelola(User $user, BukuKas $bukuKas, SumberDana $sumberDana): void
@@ -425,27 +378,47 @@ class TransaksiService
         }
     }
 
+    private function pastikanBukanPenyesuaianSaldo(Transaksi $transaksi, string $aksi): void
+    {
+        if ($transaksi->audit_saldo_dompet_detail_id) {
+            throw ValidationException::withMessages([
+                'transaksi' => "Transaksi penyesuaian saldo tidak dapat {$aksi}. Lakukan pencocokan saldo baru.",
+            ]);
+        }
+    }
+
+    private function pastikanKetentuanSaldoAwal(int $nominal, string $cara, ?int $asalId, array $caraValid): void
+    {
+        if ($nominal < 0) {
+            throw ValidationException::withMessages(['nominal' => 'Saldo awal tidak boleh negatif.']);
+        }
+
+        if ($nominal > 0 && ! in_array($cara, $caraValid, true)) {
+            throw ValidationException::withMessages(['cara_saldo_awal' => 'Cara memperoleh saldo tidak valid.']);
+        }
+
+        if ($nominal > 0 && ! $asalId) {
+            throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
+        }
+    }
+
     private function balikDampak(Transaksi $transaksi): void
     {
-        if (! $transaksi->pengaruhi_saldo) {
-            return;
-        }
-
-        $dampak = $this->dampak($transaksi);
-        BukuKas::withoutGlobalScopes()->whereKey($transaksi->buku_kas_id)->decrement('saldo', $dampak);
-
-        if ($transaksi->tipe_transfer !== 'buku_kas') {
-            SumberDana::withoutGlobalScopes()->withTrashed()->whereKey($transaksi->sumber_dana_id)->decrement('saldo', $dampak);
-        }
+        $this->ubahSaldoDampak($transaksi, -1);
     }
 
     private function terapkanDampak(Transaksi $transaksi): void
     {
+        $this->ubahSaldoDampak($transaksi, 1);
+    }
+
+    private function ubahSaldoDampak(Transaksi $transaksi, int $arah): void
+    {
         if (! $transaksi->pengaruhi_saldo) {
             return;
         }
 
-        $dampak = $this->dampak($transaksi);
+        $dampak = $this->dampak($transaksi) * $arah;
         BukuKas::withoutGlobalScopes()->whereKey($transaksi->buku_kas_id)->increment('saldo', $dampak);
 
         if ($transaksi->tipe_transfer !== 'buku_kas') {
@@ -458,6 +431,59 @@ class TransaksiService
         return in_array($transaksi->jenis, ['Pengeluaran', 'Transfer Pengeluaran'], true)
             ? -$transaksi->nominal
             : $transaksi->nominal;
+    }
+
+    /** Memetakan kunci lama dompet_id ke sumber_dana_id hanya bila kunci lama ada. */
+    private function normalisasiKunciLama(array $data): array
+    {
+        if (array_key_exists('dompet_id', $data)) {
+            $data['sumber_dana_id'] ??= $data['dompet_id'];
+            unset($data['dompet_id']);
+        }
+        if (array_key_exists('dompet_id_tujuan', $data)) {
+            $data['sumber_dana_id_tujuan'] ??= $data['dompet_id_tujuan'];
+            unset($data['dompet_id_tujuan']);
+        }
+
+        return $data;
+    }
+
+    private function kategoriId(array $data): ?int
+    {
+        return filled($data['kategori_id'] ?? null) ? (int) $data['kategori_id'] : null;
+    }
+
+    /** Mengambil satu model dengan lock for update, tanpa global scope. */
+    private function kunciSatu(string $model, int $id): Model
+    {
+        return $model::withoutGlobalScopes()->whereKey($id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** Mengambil beberapa model sekaligus dengan lock for update, diindeks berdasarkan id. */
+    private function kunciBanyak(string $model, array $ids): Collection
+    {
+        return $model::withoutGlobalScopes()
+            ->whereKey($ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+    }
+
+    /** Mengambil satu model milik pengguna yang aktif, opsional berdasarkan id atau penanda default. */
+    private function ambilAktifMilikUser(string $model, User $user, ?int $id = null, bool $hanyaDefault = false): Model
+    {
+        $query = $model::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->where('is_active', true);
+        if ($id !== null) {
+            $query->whereKey($id);
+        }
+        if ($hanyaDefault) {
+            $query->where('is_default', true);
+        }
+
+        return $query->firstOrFail();
     }
 
     /**
@@ -476,22 +502,9 @@ class TransaksiService
         ?string $deskripsi = null,
     ): array {
         abort_unless($user->dapatMembuatBukuKas(), 403);
-
-        if ($nominal < 0) {
-            throw ValidationException::withMessages(['nominal' => 'Saldo awal tidak boleh negatif.']);
-        }
-
-        if ($nominal > 0 && ! in_array($caraSaldoAwal, ['pemasukan', 'transfer_kas'], true)) {
-            throw ValidationException::withMessages(['cara_saldo_awal' => 'Cara memperoleh saldo tidak valid.']);
-        }
-
-        if ($nominal > 0 && ! $asalId) {
-            throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
-        }
+        $this->pastikanKetentuanSaldoAwal($nominal, $caraSaldoAwal, $asalId, ['pemasukan', 'transfer_kas']);
 
         return DB::transaction(function () use ($user, $dataBukuKas, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
-            // Validasi kuota dan buat Buku Kas dengan saldo 0
-            $bukuKas = BukuKas::withoutGlobalScopes()->lockForUpdate()->firstOrFail(); // Dummy query untuk lock
             $bukuKas = BukuKas::create([
                 'user_id' => $user->id,
                 'nama_buku' => $dataBukuKas['nama_buku'],
@@ -503,73 +516,67 @@ class TransaksiService
                 'is_default' => ! $user->buku_kas()->aktif()->exists(),
             ]);
 
-            // Hubungkan kategori jika ada
-            $kategori = (array) ($dataBukuKas['kategori'] ?? []);
-            if (! empty($kategori)) {
-                app(\App\Services\KategoriService::class)->hubungkanKasKeKategori($bukuKas, $kategori);
-            } elseif ((bool) ($dataBukuKas['hubungkan_kategori'] ?? false)) {
-                app(\App\Services\KategoriService::class)->hubungkanSemuaKategoriPemilik($bukuKas);
-            }
+            $this->hubungkanKategoriKasBaru($user, $bukuKas, $dataBukuKas);
 
-            $transaksi = null;
-
-            if ($nominal > 0) {
-                if ($caraSaldoAwal === 'pemasukan') {
-                    // Pemasukan: pilih sumber dana penerima
-                    $sumberDana = SumberDana::withoutGlobalScopes()
-                        ->whereKey($asalId)
-                        ->where('user_id', $user->id)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-
-                    $transaksi = $this->buatSaldoAwal(
-                        $user,
-                        $bukuKas,
-                        $sumberDana,
-                        $nominal,
-                        $deskripsi ?? 'Saldo awal kas baru (pemasukan)',
-                    );
-                } elseif ($caraSaldoAwal === 'transfer_kas') {
-                    // Transfer dari kas lain: pilih kas asal
-                    $bukuKasAsal = BukuKas::withoutGlobalScopes()
-                        ->whereKey($asalId)
-                        ->where('user_id', $user->id)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    if ($bukuKasAsal->is($bukuKas)) {
-                        throw ValidationException::withMessages(['asal_id' => 'Kas asal harus berbeda dari kas baru.']);
-                    }
-
-                    // Gunakan sumber dana utama user untuk transfer kas
-                    $sumberDana = SumberDana::withoutGlobalScopes()
-                        ->where('user_id', $user->id)
-                        ->where('is_default', true)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKasAsal, $sumberDana);
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-
-                    $transfer = $this->transferBukuKas(
-                        $user,
-                        $bukuKasAsal,
-                        $bukuKas,
-                        $sumberDana,
-                        $sumberDana,
-                        $nominal,
-                        now(),
-                        $deskripsi ?? 'Saldo awal kas baru (transfer dari kas lain)',
-                    );
-
-                    $transaksi = $transfer['masuk']; // Return transaksi pemasukan di kas baru
-                }
-            }
+            $transaksi = $nominal > 0
+                ? ($caraSaldoAwal === 'pemasukan'
+                    ? $this->saldoAwalPemasukanKas($user, $bukuKas, $asalId, $nominal, $deskripsi)
+                    : $this->saldoAwalTransferKas($user, $bukuKas, $asalId, $nominal, $deskripsi))
+                : null;
 
             return ['buku_kas' => $bukuKas, 'transaksi' => $transaksi];
         });
+    }
+
+    /** Menghubungkan kategori ke kas baru sesuai pilihan pengguna. */
+    private function hubungkanKategoriKasBaru(User $user, BukuKas $bukuKas, array $dataBukuKas): void
+    {
+        $kategoriService = app(KategoriService::class);
+        $kategori = (array) ($dataBukuKas['kategori'] ?? []);
+        if (! empty($kategori)) {
+            $kategoriService->hubungkanKasKeKategori($bukuKas, $kategori);
+        } elseif ((bool) ($dataBukuKas['hubungkan_kategori'] ?? false)) {
+            $kategoriService->hubungkanSemuaKategoriPemilik($bukuKas);
+        }
+    }
+
+    /** Saldo awal kas baru melalui pemasukan dari sumber dana milik pengguna. */
+    private function saldoAwalPemasukanKas(User $user, BukuKas $bukuKas, ?int $asalId, int $nominal, ?string $deskripsi): Transaksi
+    {
+        /** @var SumberDana $sumberDana */
+        $sumberDana = $this->ambilAktifMilikUser(SumberDana::class, $user, $asalId);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+        return $this->buatSaldoAwal($user, $bukuKas, $sumberDana, $nominal, $deskripsi ?? 'Saldo awal kas baru (pemasukan)');
+    }
+
+    /** Saldo awal kas baru melalui transfer dari kas milik pengguna menggunakan sumber dana utama. */
+    private function saldoAwalTransferKas(User $user, BukuKas $bukuKasBaru, ?int $asalId, int $nominal, ?string $deskripsi): Transaksi
+    {
+        /** @var BukuKas $bukuKasAsal */
+        $bukuKasAsal = $this->ambilAktifMilikUser(BukuKas::class, $user, $asalId);
+
+        if ($bukuKasAsal->is($bukuKasBaru)) {
+            throw ValidationException::withMessages(['asal_id' => 'Kas asal harus berbeda dari kas baru.']);
+        }
+
+        /** @var SumberDana $sumberDana */
+        $sumberDana = $this->ambilAktifMilikUser(SumberDana::class, $user, hanyaDefault: true);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKasAsal, $sumberDana);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKasBaru, $sumberDana);
+
+        $transfer = $this->transferBukuKas(
+            $user,
+            $bukuKasAsal,
+            $bukuKasBaru,
+            $sumberDana,
+            $sumberDana,
+            $nominal,
+            now(),
+            $deskripsi ?? 'Saldo awal kas baru (transfer dari kas lain)',
+        );
+
+        return $transfer['masuk'];
     }
 
     /**
@@ -589,18 +596,7 @@ class TransaksiService
         ?string $deskripsi = null,
     ): array {
         abort_unless($user->dapatMembuatSumberDana(), 403);
-
-        if ($nominal < 0) {
-            throw ValidationException::withMessages(['nominal' => 'Saldo awal tidak boleh negatif.']);
-        }
-
-        if ($nominal > 0 && ! in_array($caraSaldoAwal, ['pemasukan', 'transfer_dompet'], true)) {
-            throw ValidationException::withMessages(['cara_saldo_awal' => 'Cara memperoleh saldo tidak valid.']);
-        }
-
-        if ($nominal > 0 && ! $asalId) {
-            throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
-        }
+        $this->pastikanKetentuanSaldoAwal($nominal, $caraSaldoAwal, $asalId, ['pemasukan', 'transfer_dompet']);
 
         return DB::transaction(function () use ($user, $sumberDana, $dataSumberDana, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
             // Jika SumberDana belum dibuat (misalnya dipanggil langsung), buat baru
@@ -608,70 +604,58 @@ class TransaksiService
                 $sumberDana = SumberDana::create([
                     'user_id' => $user->id,
                     'nama_dompet' => $dataSumberDana['nama_dompet'],
-                    'jenis' => $dataSumberDana['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
+                    'jenis' => $dataSumberDana['jenis'] ?? JenisSumberDana::Tunai->value,
                     'description' => $dataSumberDana['description'] ?? null,
                     'saldo' => 0,
                     'is_default' => ! $user->sumberDana()->aktif()->exists(),
                 ]);
             }
 
-            $transaksi = null;
-
-            if ($nominal > 0) {
-                if ($caraSaldoAwal === 'pemasukan') {
-                    // Pemasukan: pilih kas penerima
-                    $bukuKas = BukuKas::withoutGlobalScopes()
-                        ->whereKey($asalId)
-                        ->where('user_id', $user->id)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-
-                    $transaksi = $this->buatSaldoAwal(
-                        $user,
-                        $bukuKas,
-                        $sumberDana,
-                        $nominal,
-                        $deskripsi ?? 'Saldo awal sumber dana baru (pemasukan)',
-                    );
-                } elseif ($caraSaldoAwal === 'transfer_dompet') {
-                    // Transfer dari sumber dana lain: pilih sumber dana asal
-                    $sumberDanaAsal = SumberDana::withoutGlobalScopes()
-                        ->whereKey($asalId)
-                        ->where('user_id', $user->id)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    if ($sumberDanaAsal->is($sumberDana)) {
-                        throw ValidationException::withMessages(['asal_id' => 'Sumber dana asal harus berbeda dari sumber dana baru.']);
-                    }
-
-                    // Gunakan kas utama user untuk transfer dompet
-                    $bukuKas = BukuKas::withoutGlobalScopes()
-                        ->where('user_id', $user->id)
-                        ->where('is_default', true)
-                        ->where('is_active', true)
-                        ->firstOrFail();
-
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDanaAsal);
-                    $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
-
-                    $transfer = app(\App\Services\TransferDompetService::class)->transfer(
-                        $user,
-                        $sumberDanaAsal,
-                        $sumberDana,
-                        $bukuKas,
-                        $nominal,
-                        now(),
-                        $deskripsi ?? 'Saldo awal sumber dana baru (transfer dari sumber dana lain)',
-                    );
-
-                    $transaksi = $transfer['masuk']; // Return transaksi pemasukan di sumber dana baru
-                }
-            }
+            $transaksi = $nominal > 0
+                ? ($caraSaldoAwal === 'pemasukan'
+                    ? $this->saldoAwalPemasukanSumberDana($user, $sumberDana, $asalId, $nominal, $deskripsi)
+                    : $this->saldoAwalTransferSumberDana($user, $sumberDana, $asalId, $nominal, $deskripsi))
+                : null;
 
             return ['sumber_dana' => $sumberDana, 'transaksi' => $transaksi];
         });
+    }
+
+    /** Saldo awal sumber dana baru melalui pemasukan dari kas milik pengguna. */
+    private function saldoAwalPemasukanSumberDana(User $user, SumberDana $sumberDana, ?int $asalId, int $nominal, ?string $deskripsi): Transaksi
+    {
+        /** @var BukuKas $bukuKas */
+        $bukuKas = $this->ambilAktifMilikUser(BukuKas::class, $user, $asalId);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDana);
+
+        return $this->buatSaldoAwal($user, $bukuKas, $sumberDana, $nominal, $deskripsi ?? 'Saldo awal sumber dana baru (pemasukan)');
+    }
+
+    /** Saldo awal sumber dana baru melalui transfer dari sumber dana milik pengguna menggunakan kas utama. */
+    private function saldoAwalTransferSumberDana(User $user, SumberDana $sumberDanaBaru, ?int $asalId, int $nominal, ?string $deskripsi): Transaksi
+    {
+        /** @var SumberDana $sumberDanaAsal */
+        $sumberDanaAsal = $this->ambilAktifMilikUser(SumberDana::class, $user, $asalId);
+
+        if ($sumberDanaAsal->is($sumberDanaBaru)) {
+            throw ValidationException::withMessages(['asal_id' => 'Sumber dana asal harus berbeda dari sumber dana baru.']);
+        }
+
+        /** @var BukuKas $bukuKas */
+        $bukuKas = $this->ambilAktifMilikUser(BukuKas::class, $user, hanyaDefault: true);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDanaAsal);
+        $this->pastikanTujuanDapatDikelola($user, $bukuKas, $sumberDanaBaru);
+
+        $transfer = app(TransferDompetService::class)->transfer(
+            $user,
+            $sumberDanaAsal,
+            $sumberDanaBaru,
+            $bukuKas,
+            $nominal,
+            now(),
+            $deskripsi ?? 'Saldo awal sumber dana baru (transfer dari sumber dana lain)',
+        );
+
+        return $transfer['masuk'];
     }
 }
