@@ -185,6 +185,7 @@ trait HasTambahTransaksiAction
         // Gunakan service atomik untuk membuat sumber dana beserta transaksi saldo awal
         $result = app(TransaksiService::class)->buatSumberDanaDenganSaldoAwal(
             $user,
+            null, // SumberDana akan dibuat di dalam service
             [
                 'nama_dompet' => trim((string) $data['nama_dompet']),
                 'jenis' => $data['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
