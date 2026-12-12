@@ -87,7 +87,13 @@ class SumberDanaFormSchema
                 TextInput::make('saldo')
                     ->label('Saldo')
                     ->default(0)
-                    ->required()
+                    // Saldo hanya dapat diisi saat membuat baru; saat mengubah data saldo dinonaktifkan
+                    // agar perubahan saldo selalu tercatat melalui Cocokkan Saldo.
+                    ->required(fn (?SumberDana $record): bool => $record === null)
+                    ->disabled(fn (?SumberDana $record): bool => $record !== null)
+                    ->helperText(fn (?SumberDana $record): ?string => $record !== null
+                        ? 'Saldo tidak dapat diubah di sini. Gunakan Cocokkan saldo untuk menyesuaikan saldo dengan uang yang benar-benar Anda miliki.'
+                        : null)
                     ->numeric()
                     ->live()
                     ->afterStateUpdated(function (Get $get, Set $set, $state): void {

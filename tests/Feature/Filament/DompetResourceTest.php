@@ -53,13 +53,30 @@ test('halaman dompet dapat membuat dan mengubah dompet', function () {
         ->test(ListDompet::class)
         ->callTableAction('edit', $bank, data: [
             'nama_dompet' => 'Bank Bisnis',
-            'saldo' => '250.000',
             'description' => 'Rekening bisnis',
         ])
         ->assertHasNoTableActionErrors();
 
     expect($bank->fresh()->nama_dompet)->toBe('Bank Bisnis')
-        ->and($bank->fresh()->saldo)->toBe(250000);
+        ->and($bank->fresh()->saldo)->toBe(0);
+});
+
+test('edit sumber dana tidak mengubah saldo karena perubahan saldo lewat cocokkan saldo', function () {
+    ['user' => $user] = buatPenggunaUntukUiDompet();
+    $bank = $user->dompet()->firstOrFail();
+
+    Livewire::actingAs($user)
+        ->test(ListDompet::class)
+        ->callTableAction('edit', $bank, data: [
+            'nama_dompet' => 'Bank Bisnis',
+            'saldo' => '999.999',
+            'description' => 'Rekening bisnis',
+        ])
+        ->assertHasNoTableActionErrors();
+
+    // Field saldo dinonaktifkan pada form ubah sehingga nilai yang dikirim diabaikan.
+    expect($bank->fresh()->saldo)->toBe(100000)
+        ->and($user->transaksi()->count())->toBe(0);
 });
 
 test('halaman dompet dapat membuat sumber dana dengan saldo awal lebih dari nol', function () {
