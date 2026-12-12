@@ -130,7 +130,8 @@ class SumberDanaResource extends Resource
                                 throw ValidationException::withMessages(['sumber_dana' => 'Sumber dana nonaktif tidak dapat diubah.']);
                             }
 
-                            $sumberDana->update($data);
+                            // Buang field form saldo awal yang bukan kolom tabel saat mengubah data.
+                            $sumberDana->update(collect($data)->except(['cara_saldo_awal', 'asal_id'])->all());
 
                             return $sumberDana;
                         });

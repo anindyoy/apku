@@ -97,7 +97,8 @@ class SumberDanaFormSchema
                     })
             ),
 
-            // Pilihan cara memperoleh saldo awal (hanya tampil saat saldo > 0)
+            // Pilihan cara memperoleh saldo awal (hanya tampil saat membuat baru dengan saldo > 0)
+            // Saat mengubah data, saldo diperbarui langsung tanpa transaksi saldo awal.
             Radio::make('cara_saldo_awal')
                 ->label('Cara memperoleh saldo awal')
                 ->options([
@@ -106,8 +107,10 @@ class SumberDanaFormSchema
                 ])
                 ->default('pemasukan')
                 ->live()
-                ->visible(fn (Get $get): bool => (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
-                ->required(fn (Get $get): bool => (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->visible(fn (?SumberDana $record, Get $get): bool => $record === null
+                    && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->required(fn (?SumberDana $record, Get $get): bool => $record === null
+                    && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
                 ->columnSpanFull()
                 ->helperText('Pilih sumber saldo awal untuk sumber dana baru.'),
 
@@ -117,10 +120,12 @@ class SumberDanaFormSchema
                 ->options(fn (Get $get): array => $get('cara_saldo_awal') === 'transfer_dompet'
                     ? static::opsiSumberDanaAsal()
                     : static::opsiBukuKas())
-                ->visible(fn (Get $get): bool => (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
-                ->required(fn (Get $get): bool => (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
-                ->default(fn (Get $get): ?int =>
-                    (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) === 0
+                ->visible(fn (?SumberDana $record, Get $get): bool => $record === null
+                    && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->required(fn (?SumberDana $record, Get $get): bool => $record === null
+                    && (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) > 0)
+                ->default(fn (?SumberDana $record, Get $get): ?int =>
+                    ($record !== null || (int) KomponenNominal::bersihkanKeInteger($get('saldo') ?? 0) === 0)
                         ? null
                         : ($get('cara_saldo_awal') === 'transfer_dompet'
                             ? (static::opsiSumberDanaAsal() ? array_key_first(static::opsiSumberDanaAsal()) : null)

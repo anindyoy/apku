@@ -581,6 +581,7 @@ class TransaksiService
      */
     public function buatSumberDanaDenganSaldoAwal(
         User $user,
+        ?SumberDana $sumberDana,
         array $dataSumberDana,
         string $caraSaldoAwal,
         ?int $asalId,
@@ -601,16 +602,18 @@ class TransaksiService
             throw ValidationException::withMessages(['asal_id' => 'Asal saldo wajib dipilih saat saldo awal lebih dari nol.']);
         }
 
-        return DB::transaction(function () use ($user, $dataSumberDana, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
-            // Validasi kuota dan buat Sumber Dana dengan saldo 0
-            $sumberDana = SumberDana::create([
-                'user_id' => $user->id,
-                'nama_dompet' => $dataSumberDana['nama_dompet'],
-                'jenis' => $dataSumberDana['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
-                'description' => $dataSumberDana['description'] ?? null,
-                'saldo' => 0,
-                'is_default' => ! $user->sumberDana()->aktif()->exists(),
-            ]);
+        return DB::transaction(function () use ($user, $sumberDana, $dataSumberDana, $caraSaldoAwal, $asalId, $nominal, $deskripsi): array {
+            // Jika SumberDana belum dibuat (misalnya dipanggil langsung), buat baru
+            if (! $sumberDana) {
+                $sumberDana = SumberDana::create([
+                    'user_id' => $user->id,
+                    'nama_dompet' => $dataSumberDana['nama_dompet'],
+                    'jenis' => $dataSumberDana['jenis'] ?? \App\Enums\JenisSumberDana::Tunai->value,
+                    'description' => $dataSumberDana['description'] ?? null,
+                    'saldo' => 0,
+                    'is_default' => ! $user->sumberDana()->aktif()->exists(),
+                ]);
+            }
 
             $transaksi = null;
 

@@ -88,6 +88,7 @@ class ListSumberDana extends ListRecords
                     if ($this->saldoAwal > 0 && $this->caraSaldoAwal && $this->asalId) {
                         app(TransaksiService::class)->buatSumberDanaDenganSaldoAwal(
                             auth()->user(),
+                            $record, // SumberDana yang sudah dibuat
                             $this->dataSumberDana, // Data sumber dana lengkap dari form
                             $this->caraSaldoAwal,
                             $this->asalId,

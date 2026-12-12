@@ -62,6 +62,30 @@ test('halaman dompet dapat membuat dan mengubah dompet', function () {
         ->and($bank->fresh()->saldo)->toBe(250000);
 });
 
+test('halaman dompet dapat membuat sumber dana dengan saldo awal lebih dari nol', function () {
+    ['user' => $user, 'bukuKas' => $bukuKas] = buatPenggunaUntukUiDompet();
+
+    Livewire::actingAs($user)
+        ->test(ListSumberDana::class)
+        ->callAction('create', data: [
+            'nama_dompet' => 'GoPay',
+            'jenis' => 'e_wallet',
+            'saldo' => 75000,
+            'cara_saldo_awal' => 'pemasukan',
+            'asal_id' => $bukuKas->id,
+            'description' => 'Dompet digital',
+        ])
+        ->assertHasNoActionErrors();
+
+    $gopay = $user->dompet()->where('nama_dompet', 'GoPay')->firstOrFail();
+
+    // Sumber dana baru dibuat sekali saja dengan saldo hasil transaksi saldo awal.
+    expect($user->dompet()->where('nama_dompet', 'GoPay')->count())->toBe(1)
+        ->and($gopay->saldo)->toBe(75000)
+        // Buku kas penerima tercatat transaksi pemasukan saldo awal.
+        ->and($user->buku_kas()->where('nama_buku', 'Kas Utama')->first()->saldo)->toBe(75000);
+});
+
 test('nama sumber dana dapat digunakan kembali setelah sumber dana dihapus', function () {
     ['user' => $user] = buatPenggunaUntukUiDompet();
     $bank = Dompet::create([
