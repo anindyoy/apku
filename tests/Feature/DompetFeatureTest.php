@@ -8,11 +8,45 @@ use App\Models\Transaksi;
 use App\Models\UtangPiutang;
 use App\Models\UtangPiutangDetail;
 use App\Models\User;
+use App\Services\KategoriService;
 use App\Services\TransaksiService;
 use App\Services\TransferDompetService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+
+function buatBukuKas(User $user, string $nama = 'Kas Tujuan', int $saldo = 0, bool $isDefault = false): BukuKas
+{
+    return BukuKas::create([
+        'user_id' => $user->id,
+        'nama_buku' => $nama,
+        'saldo' => $saldo,
+        'is_default' => $isDefault,
+    ]);
+}
+
+function buatDompet(User $user, string $nama = 'E-Wallet', int $saldo = 0, bool $isDefault = false): Dompet
+{
+    return Dompet::create([
+        'user_id' => $user->id,
+        'nama_dompet' => $nama,
+        'saldo' => $saldo,
+        'is_default' => $isDefault,
+    ]);
+}
+
+function buatTransaksi(User $user, BukuKas $bukuKas, Dompet $dompet, int $nominal): Transaksi
+{
+    // Dibuat tanpa event agar saldo tidak terhitung ganda pada skenario yang mengatur saldo secara manual.
+    return Transaksi::withoutEvents(fn () => Transaksi::create([
+        'user_id' => $user->id,
+        'buku_kas_id' => $bukuKas->id,
+        'dompet_id' => $dompet->id,
+        'tanggal' => now(),
+        'nominal' => $nominal,
+        'jenis' => 'Pemasukan',
+    ]));
+}
 
 function buatDataDompet(array $atributUser = []): array
 {
@@ -20,23 +54,9 @@ function buatDataDompet(array $atributUser = []): array
         'role' => 'reguler',
         'masa_aktif' => today()->addMonth(),
     ], $atributUser));
-    $bukuKas = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Utama',
-        'saldo' => 0,
-        'is_default' => true,
-    ]);
-    $cash = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'Cash',
-        'saldo' => 100000,
-        'is_default' => true,
-    ]);
-    $bank = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'Bank',
-        'saldo' => 0,
-    ]);
+    $bukuKas = buatBukuKas($user, 'Kas Utama', 0, true);
+    $cash = buatDompet($user, 'Cash', 100000, true);
+    $bank = buatDompet($user, 'Bank');
 
     return compact('user', 'bukuKas', 'cash', 'bank');
 }
@@ -48,7 +68,7 @@ test('service membuat transaksi biasa dan memperbarui kedua saldo secara atomik'
         'nama' => 'Gaji',
         'tipe' => 'Pemasukan',
     ]);
-    app(\App\Services\KategoriService::class)->hubungkan($kategori, [$bukuKas->id]);
+    app(KategoriService::class)->hubungkan($kategori, [$bukuKas->id]);
 
     $transaksi = app(TransaksiService::class)->buat($user, [
         'buku_kas_id' => $bukuKas->id,
@@ -66,14 +86,8 @@ test('service membuat transaksi biasa dan memperbarui kedua saldo secara atomik'
 });
 
 test('service transaksi biasa menolak dompet terbatas dan kategori pengguna lain', function () {
-    ['user' => $user, 'bukuKas' => $bukuKas] = buatDataDompet([
-        'masa_aktif' => today()->subDay(),
-    ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    ['user' => $user, 'bukuKas' => $bukuKas] = buatDataDompet(['masa_aktif' => today()->subDay()]);
+    $dompetKetiga = buatDompet($user);
     ['user' => $userLain] = buatDataDompet();
     $kategoriLain = Kategori::create([
         'user_id' => $userLain->id,
@@ -94,7 +108,7 @@ test('service transaksi biasa menolak dompet terbatas dan kategori pengguna lain
 
     // Kategori pengguna lain tidak terhubung ke kas ini sehingga ditolak sebagai kesalahan validasi.
     expect(fn () => app(TransaksiService::class)->buat($user, $data, 'Pemasukan'))
-        ->toThrow(\Illuminate\Validation\ValidationException::class);
+        ->toThrow(ValidationException::class);
 
     expect(Transaksi::where('user_id', $user->id)->count())->toBe(0)
         ->and($bukuKas->fresh()->saldo)->toBe(0)
@@ -103,20 +117,9 @@ test('service transaksi biasa menolak dompet terbatas dan kategori pengguna lain
 
 test('service transfer buku kas membuat pasangan konsisten dan menjaga dompet yang sama', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet();
-    $bukuKasTujuan = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Tujuan',
-        'saldo' => 0,
-    ]);
+    $bukuKasTujuan = buatBukuKas($user);
 
-    $hasil = app(TransaksiService::class)->transferBukuKas(
-        $user,
-        $bukuKas,
-        $bukuKasTujuan,
-        $cash,
-        $cash,
-        40000,
-    );
+    $hasil = app(TransaksiService::class)->transferBukuKas($user, $bukuKas, $bukuKasTujuan, $cash, $cash, 40000);
 
     expect($hasil['keluar']->transfer_code)->toBe($hasil['masuk']->transfer_code)
         ->and($hasil['keluar']->tipe_transfer)->toBe('buku_kas')
@@ -127,20 +130,9 @@ test('service transfer buku kas membuat pasangan konsisten dan menjaga dompet ya
 
 test('transfer kas saat dibuat diubah dan dihapus tidak mengubah saldo sumber dana', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $bukuKasTujuan = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Tujuan',
-        'saldo' => 0,
-    ]);
+    $bukuKasTujuan = buatBukuKas($user);
 
-    $hasil = app(TransaksiService::class)->transferBukuKas(
-        $user,
-        $bukuKas,
-        $bukuKasTujuan,
-        $cash,
-        $bank,
-        40000,
-    );
+    $hasil = app(TransaksiService::class)->transferBukuKas($user, $bukuKas, $bukuKasTujuan, $cash, $bank, 40000);
 
     expect($cash->fresh()->saldo)->toBe(100000)
         ->and($bank->fresh()->saldo)->toBe(0);
@@ -160,28 +152,12 @@ test('transfer kas saat dibuat diubah dan dihapus tidak mengubah saldo sumber da
 });
 
 test('service transfer buku kas menolak tujuan dompet terbatas tanpa perubahan parsial', function () {
-    ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet([
-        'masa_aktif' => today()->subDay(),
-    ]);
-    $bukuKasTujuan = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Tujuan',
-        'saldo' => 0,
-    ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet(['masa_aktif' => today()->subDay()]);
+    $bukuKasTujuan = buatBukuKas($user);
+    $dompetKetiga = buatDompet($user);
 
-    expect(fn () => app(TransaksiService::class)->transferBukuKas(
-        $user,
-        $bukuKas,
-        $bukuKasTujuan,
-        $cash,
-        $dompetKetiga,
-        40000,
-    ))->toThrow(AuthorizationException::class);
+    expect(fn () => app(TransaksiService::class)->transferBukuKas($user, $bukuKas, $bukuKasTujuan, $cash, $dompetKetiga, 40000))
+        ->toThrow(AuthorizationException::class);
 
     expect(Transaksi::where('user_id', $user->id)->count())->toBe(0)
         ->and($bukuKas->fresh()->saldo)->toBe(0)
@@ -193,15 +169,7 @@ test('service transfer buku kas menolak tujuan dompet terbatas tanpa perubahan p
 test('transfer dompet memindahkan saldo tanpa mengubah saldo buku kas', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
 
-    $hasil = app(TransferDompetService::class)->transfer(
-        $user,
-        $cash,
-        $bank,
-        $bukuKas,
-        125000,
-        now(),
-        'Pindah ke bank',
-    );
+    $hasil = app(TransferDompetService::class)->transfer($user, $cash, $bank, $bukuKas, 125000, now(), 'Pindah ke bank');
 
     expect($cash->fresh()->saldo)->toBe(-25000)
         ->and($bank->fresh()->saldo)->toBe(125000)
@@ -244,11 +212,7 @@ test('dompet ketiga tidak dapat dipakai ketika masa aktif tidak valid', function
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet([
         'masa_aktif' => today()->subDay(),
     ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    $dompetKetiga = buatDompet($user);
 
     expect(fn () => app(TransferDompetService::class)->transfer($user, $cash, $dompetKetiga, $bukuKas, 10000))
         ->toThrow(AuthorizationException::class);
@@ -261,11 +225,7 @@ test('saldo dapat ditransfer keluar dari dompet terbatas', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet([
         'masa_aktif' => today()->subDay(),
     ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 50000,
-    ]);
+    $dompetKetiga = buatDompet($user, saldo: 50000);
 
     app(TransferDompetService::class)->transfer($user, $dompetKetiga, $cash, $bukuKas, 20000);
 
@@ -276,11 +236,7 @@ test('saldo dapat ditransfer keluar dari dompet terbatas', function () {
 
 test('dompet ketiga otomatis terbatas setelah masa aktif kedaluwarsa', function () {
     ['user' => $user, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    $dompetKetiga = buatDompet($user);
 
     expect($user->dapatMengelolaTransaksiPadaDompet($dompetKetiga))->toBeTrue();
 
@@ -296,19 +252,8 @@ test('service menolak pemindahan transaksi ke dompet terbatas', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet([
         'masa_aktif' => today()->subDay(),
     ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
-    $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 10000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $dompetKetiga = buatDompet($user);
+    $transaksi = buatTransaksi($user, $bukuKas, $cash, 10000);
 
     expect(fn () => app(TransaksiService::class)->ubah($user, $transaksi, [
         'dompet_id' => $dompetKetiga->id,
@@ -319,19 +264,8 @@ test('service menolak pemindahan transaksi ke dompet terbatas', function () {
 
 test('transaksi lama pada dompet terbatas tidak dapat diubah atau dihapus', function () {
     ['user' => $user, 'bukuKas' => $bukuKas] = buatDataDompet();
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 50000,
-    ]);
-    $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $dompetKetiga->id,
-        'tanggal' => now(),
-        'nominal' => 50000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $dompetKetiga = buatDompet($user, saldo: 50000);
+    $transaksi = buatTransaksi($user, $bukuKas, $dompetKetiga, 50000);
     $user->update(['masa_aktif' => today()->subDay()]);
     $user->refresh();
 
@@ -349,11 +283,7 @@ test('seluruh dompet otomatis dapat digunakan kembali setelah masa aktif diperpa
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet([
         'masa_aktif' => today()->subDay(),
     ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    $dompetKetiga = buatDompet($user);
 
     expect($user->dapatMengelolaTransaksiPadaDompet($dompetKetiga))->toBeFalse();
 
@@ -367,15 +297,8 @@ test('seluruh dompet otomatis dapat digunakan kembali setelah masa aktif diperpa
 });
 
 test('admin tidak terkena batas jumlah dompet miliknya', function () {
-    ['user' => $user, 'cash' => $cash, 'bank' => $bank] = buatDataDompet([
-        'role' => 'admin',
-        'masa_aktif' => null,
-    ]);
-    $dompetKetiga = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 0,
-    ]);
+    ['user' => $user, 'cash' => $cash, 'bank' => $bank] = buatDataDompet(['role' => 'admin', 'masa_aktif' => null]);
+    $dompetKetiga = buatDompet($user);
 
     expect($user->dapatMembuatDompet())->toBeTrue()
         ->and($user->dapatMengelolaTransaksiPadaDompet($cash))->toBeTrue()
@@ -384,19 +307,12 @@ test('admin tidak terkena batas jumlah dompet miliknya', function () {
 });
 
 test('admin tidak dapat mengubah saldo dompet pengguna lain', function () {
-    ['user' => $admin, 'bukuKas' => $bukuKasAdmin, 'cash' => $cashAdmin] = buatDataDompet([
-        'role' => 'admin',
-    ]);
+    ['user' => $admin, 'bukuKas' => $bukuKasAdmin, 'cash' => $cashAdmin] = buatDataDompet(['role' => 'admin']);
     ['cash' => $cashPenggunaLain] = buatDataDompet();
 
     expect($admin->dapatMengelolaTransaksiPadaDompet($cashPenggunaLain))->toBeFalse()
-        ->and(fn () => app(TransferDompetService::class)->transfer(
-            $admin,
-            $cashAdmin,
-            $cashPenggunaLain,
-            $bukuKasAdmin,
-            10000,
-        ))->toThrow(AuthorizationException::class);
+        ->and(fn () => app(TransferDompetService::class)->transfer($admin, $cashAdmin, $cashPenggunaLain, $bukuKasAdmin, 10000))
+        ->toThrow(AuthorizationException::class);
 
     expect($cashAdmin->fresh()->saldo)->toBe(100000)
         ->and($cashPenggunaLain->fresh()->saldo)->toBe(100000);
@@ -404,23 +320,8 @@ test('admin tidak dapat mengubah saldo dompet pengguna lain', function () {
 
 test('filter dompet hanya menampilkan transaksi dompet terpilih', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-
-    $transaksiCash = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 1000,
-        'jenis' => 'Pemasukan',
-    ]));
-    $transaksiBank = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $bank->id,
-        'tanggal' => now(),
-        'nominal' => 2000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $transaksiCash = buatTransaksi($user, $bukuKas, $cash, 1000);
+    $transaksiBank = buatTransaksi($user, $bukuKas, $bank, 2000);
 
     Livewire::actingAs($user)
         ->test(ListTransaksis::class)
@@ -514,17 +415,8 @@ test('dompet default tidak dapat dihapus', function () {
 
 test('dompet terakhir tidak dapat dihapus', function () {
     $user = User::factory()->create(['role' => 'reguler', 'masa_aktif' => today()->addMonth()]);
-    $bukuKas = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Utama',
-        'saldo' => 0,
-        'is_default' => true,
-    ]);
-    $dompet = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'Satu-satunya',
-        'saldo' => 0,
-    ]);
+    $bukuKas = buatBukuKas($user, 'Kas Utama', 0, true);
+    $dompet = buatDompet($user, 'Satu-satunya');
 
     expect(fn () => app(TransferDompetService::class)->pindahkanSaldoDanHapus($user, $dompet, $dompet, $bukuKas))
         ->toThrow(ValidationException::class);
@@ -533,21 +425,11 @@ test('dompet terakhir tidak dapat dihapus', function () {
 });
 
 test('kegagalan pemindahan saldo membatalkan penghapusan dompet', function () {
-    ['user' => $user, 'bukuKas' => $bukuKas, 'bank' => $bank] = buatDataDompet([
-        'masa_aktif' => today()->subDay(),
-    ]);
-    $dompetTerbatas = Dompet::create([
-        'user_id' => $user->id,
-        'nama_dompet' => 'E-Wallet',
-        'saldo' => 50000,
-    ]);
+    ['user' => $user, 'bukuKas' => $bukuKas, 'bank' => $bank] = buatDataDompet(['masa_aktif' => today()->subDay()]);
+    $dompetTerbatas = buatDompet($user, saldo: 50000);
 
-    expect(fn () => app(TransferDompetService::class)->pindahkanSaldoDanHapus(
-        $user,
-        $bank,
-        $dompetTerbatas,
-        $bukuKas,
-    ))->toThrow(AuthorizationException::class);
+    expect(fn () => app(TransferDompetService::class)->pindahkanSaldoDanHapus($user, $bank, $dompetTerbatas, $bukuKas))
+        ->toThrow(AuthorizationException::class);
 
     expect($bank->fresh()->trashed())->toBeFalse()
         ->and($bank->fresh()->saldo)->toBe(0)
@@ -577,8 +459,8 @@ test('edit pasangan transfer memperbarui nominal dan kedua saldo secara atomik',
 
 test('edit transfer kas memindahkan kas dan dompet pada kedua sisi', function () {
     ['user' => $user, 'bukuKas' => $kasAsal, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $kasTujuan = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Tujuan', 'saldo' => 0]);
-    $kasBaru = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Baru', 'saldo' => 0]);
+    $kasTujuan = buatBukuKas($user);
+    $kasBaru = buatBukuKas($user, 'Kas Baru');
     $pasangan = app(TransaksiService::class)->transferBukuKas($user, $kasAsal, $kasTujuan, $cash, $cash, 25000);
 
     app(TransaksiService::class)->ubah($user, $pasangan['masuk'], [
@@ -603,8 +485,8 @@ test('edit transfer kas memindahkan kas dan dompet pada kedua sisi', function ()
 
 test('edit transfer dompet memindahkan kas serta dompet asal dan tujuan', function () {
     ['user' => $user, 'bukuKas' => $kasAsal, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $kasBaru = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Baru', 'saldo' => 0]);
-    $dompetBaru = Dompet::create(['user_id' => $user->id, 'nama_dompet' => 'E-Wallet', 'saldo' => 0]);
+    $kasBaru = buatBukuKas($user, 'Kas Baru');
+    $dompetBaru = buatDompet($user);
     $pasangan = app(TransferDompetService::class)->transfer($user, $cash, $bank, $kasAsal, 25000);
 
     expect(Transaksi::dataFormUbah($pasangan['masuk']))->toMatchArray([
@@ -632,10 +514,10 @@ test('edit transfer dompet memindahkan kas serta dompet asal dan tujuan', functi
 });
 
 test('edit transfer menolak pilihan kas atau dompet terbatas tanpa mengubah saldo', function () {
-    ['user' => $user, 'bukuKas' => $kasAsal, 'cash' => $cash, 'bank' => $bank] = buatDataDompet(['masa_aktif' => today()->subDay()]);
-    $kasTujuan = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Tujuan', 'saldo' => 0]);
-    $kasTerbatas = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Terbatas', 'saldo' => 0]);
-    $dompetTerbatas = Dompet::create(['user_id' => $user->id, 'nama_dompet' => 'Dompet Terbatas', 'saldo' => 0]);
+    ['user' => $user, 'bukuKas' => $kasAsal, 'cash' => $cash] = buatDataDompet(['masa_aktif' => today()->subDay()]);
+    $kasTujuan = buatBukuKas($user);
+    $kasTerbatas = buatBukuKas($user, 'Kas Terbatas');
+    $dompetTerbatas = buatDompet($user, 'Dompet Terbatas');
     $pasangan = app(TransaksiService::class)->transferBukuKas($user, $kasAsal, $kasTujuan, $cash, $cash, 25000);
 
     expect(fn () => app(TransaksiService::class)->ubah($user, $pasangan['keluar'], [
@@ -664,19 +546,8 @@ test('hapus salah satu sisi transfer menghapus pasangan dan mengembalikan seluru
 
 test('edit transaksi biasa dapat memindahkan dampak saldo ke buku kas dan dompet lain', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $bukuKasTujuan = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Tujuan',
-        'saldo' => 0,
-    ]);
-    $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 25000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $bukuKasTujuan = buatBukuKas($user);
+    $transaksi = buatTransaksi($user, $bukuKas, $cash, 25000);
     $bukuKas->update(['saldo' => 25000]);
     $cash->update(['saldo' => 25000]);
 
@@ -697,14 +568,7 @@ test('edit transaksi biasa dapat memindahkan dampak saldo ke buku kas dan dompet
 test('edit transaksi menolak buku kas atau dompet milik pengguna lain', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = buatDataDompet();
     ['bukuKas' => $bukuKasLain, 'bank' => $dompetLain] = buatDataDompet();
-    $transaksi = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 10000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $transaksi = buatTransaksi($user, $bukuKas, $cash, 10000);
 
     expect(fn () => app(TransaksiService::class)->ubah($user, $transaksi, [
         'buku_kas_id' => $bukuKasLain->id,
@@ -717,36 +581,11 @@ test('edit transaksi menolak buku kas atau dompet milik pengguna lain', function
 
 test('filter gabungan buku kas dan dompet hanya menampilkan irisan transaksi', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash, 'bank' => $bank] = buatDataDompet();
-    $bukuKasKedua = BukuKas::create([
-        'user_id' => $user->id,
-        'nama_buku' => 'Kas Kedua',
-        'saldo' => 0,
-    ]);
+    $bukuKasKedua = buatBukuKas($user, 'Kas Kedua');
 
-    $sesuai = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 1000,
-        'jenis' => 'Pemasukan',
-    ]));
-    $bedaDompet = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKas->id,
-        'dompet_id' => $bank->id,
-        'tanggal' => now(),
-        'nominal' => 2000,
-        'jenis' => 'Pemasukan',
-    ]));
-    $bedaBuku = Transaksi::withoutEvents(fn () => Transaksi::create([
-        'user_id' => $user->id,
-        'buku_kas_id' => $bukuKasKedua->id,
-        'dompet_id' => $cash->id,
-        'tanggal' => now(),
-        'nominal' => 3000,
-        'jenis' => 'Pemasukan',
-    ]));
+    $sesuai = buatTransaksi($user, $bukuKas, $cash, 1000);
+    $bedaDompet = buatTransaksi($user, $bukuKas, $bank, 2000);
+    $bedaBuku = buatTransaksi($user, $bukuKasKedua, $cash, 3000);
 
     Livewire::actingAs($user)
         ->test(ListTransaksis::class, ['filterBukuKas' => (string) $bukuKas->id])
