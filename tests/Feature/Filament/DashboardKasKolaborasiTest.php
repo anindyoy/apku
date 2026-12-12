@@ -115,6 +115,19 @@ test('total saldo kartu kas hanya menghitung kas milik sendiri meski kas kolabor
         ->and($page->html())->not->toContain('Rp 1.000.000');
 });
 
+test('kas kolaborasi pada daftar kas dashboard menampilkan keterangan kolaborasi dan nama pemiliknya', function () {
+    $user = User::factory()->create();
+    BukuKas::factory()->create(['user_id' => $user->id, 'nama_buku' => 'Kas Saya', 'saldo' => 100000]);
+    $pemilik = User::factory()->create(['name' => 'Pemilik Kas']);
+    $kasKolaborasi = BukuKas::factory()->create(['user_id' => $pemilik->id, 'nama_buku' => 'Kas Orang Lain', 'saldo' => 900000]);
+    ShareBuku::factory()->create(['buku_kas_id' => $kasKolaborasi->id, 'user_id' => $user->id]);
+
+    $page = Livewire::actingAs($user)->test(Dashboard::class)
+        ->set('tampilkanKasKolaborasi', true);
+
+    expect($page->html())->toContain('Kolaborasi · Pemilik Kas');
+});
+
 test('kolaborasi yang dicabut menghilangkan kas kolaborasi dari data kartu kas', function () {
     $user = User::factory()->create();
     BukuKas::factory()->create(['user_id' => $user->id, 'nama_buku' => 'Kas Saya', 'saldo' => 100000]);

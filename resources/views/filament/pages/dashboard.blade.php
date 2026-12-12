@@ -316,7 +316,7 @@
                                                 <span>{{ $itemName }}</span>
                                                 <x-filament::icon icon="heroicon-o-arrow-top-right-on-square" class="size-3.5 shrink-0" aria-hidden="true" />
                                                 @if ($itemKey === 'kas' && $item->user_id !== auth()->id())
-                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[0.65rem] font-medium bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">Kolaborasi</span>
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[0.65rem] font-medium bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">Kolaborasi{{ filled($item->user?->name) ? ' · '.$item->user->name : '' }}</span>
                                                 @endif
                                                 @if ($itemKey === 'kas' && $item->is_tabungan)
                                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[0.65rem] font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300">Tabungan</span>

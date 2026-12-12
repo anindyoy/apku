@@ -194,11 +194,13 @@ class Dashboard extends BaseDashboard implements HasTable
         }
 
         // Cache terpisah dengan dependensi share_buku agar perubahan kolaborasi langsung membatalkannya.
+        // Relasi user di-eager load agar nama pemilik kas kolaborasi dapat ditampilkan tanpa N+1.
         $kolaborasi = DashboardCache::remember('kas-kolaborasi', $user->id, fn () => BukuKas::query()
             ->whereHas('shares', fn ($query) => $query->where('user_id', $user->id)->aktif())
             ->orderBy('is_tabungan')
             ->orderBy('nama_buku')
             ->orderBy('id')
+            ->with('user')
             ->get());
 
         return $kas->concat($kolaborasi)->values();
