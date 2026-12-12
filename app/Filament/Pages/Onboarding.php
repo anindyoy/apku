@@ -121,7 +121,7 @@ class Onboarding extends Page implements HasForms
                                     ->label('Kategori pengeluaran')
                                     ->simple(
                                         TextInput::make('nama')
-                                            ->placeholder('Contoh: Makan, Transportasi, atau Tagihan')
+                                            ->placeholder('Contoh: Sedekah, Makan, Transportasi, atau Tagihan')
                                             ->required()
                                             ->maxLength(255)
                                     )
