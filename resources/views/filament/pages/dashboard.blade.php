@@ -87,15 +87,21 @@
                             </span>
                         </button>
                     </h2>
-                    @php $pemeriksaanSaldo = $key === 'kas' ? $this->pemeriksaanSaldo() : null; @endphp
+                    @php
+                        $pemeriksaanSaldo = $key === 'kas' ? $this->pemeriksaanSaldo() : null;
+                        // Toggle kas kolaborasi hanya tampil bagi pengguna yang menerima akses kolaborasi dari orang lain.
+                        $tampilkanToggleKolaborasi = $key === 'kas' && $this->menerimaKolaborasiKas();
+                    @endphp
                     <div x-show="!open['{{ $key }}']" x-cloak class="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 pb-3.5 md:px-5">
                         @foreach ($items as $itemKey)
                             @php $summary = $this->sectionData($itemKey); @endphp
                             @if (in_array($itemKey, ['kas', 'dompet'], true))
                                 @php
+                                    // Total ringkasan hanya menghitung kas milik sendiri; kas kolaborasi tidak diikutkan.
+                                    $kasMilikSendiri = $itemKey === 'kas' ? $summary->where('user_id', auth()->id()) : $summary;
                                     $summaryTotal = $itemKey === 'kas' && ! auth()->user()->hitungTabunganDiTotal()
-                                        ? $summary->where('is_tabungan', false)->sum('saldo')
-                                        : $summary->sum('saldo');
+                                        ? $kasMilikSendiri->where('is_tabungan', false)->sum('saldo')
+                                        : $kasMilikSendiri->sum('saldo');
                                     $summaryLabel = $itemKey === 'dompet' ? 'Sumber dana' : 'Kas';
                                 @endphp
                                 <span>
@@ -195,9 +201,11 @@
                         @php
                             $user = auth()->user();
                             $hitungTabungan = $user ? $user->hitungTabunganDiTotal() : true;
+                            // Total hanya menghitung kas milik sendiri; kas kolaborasi tidak diikutkan.
+                            $kasMilikSendiri = $itemKey === 'kas' ? $data->where('user_id', $user?->id) : $data;
                             $totalSaldo = ($itemKey === 'kas' && ! $hitungTabungan)
-                                ? $data->where('is_tabungan', false)->sum('saldo')
-                                : $data->sum('saldo');
+                                ? $kasMilikSendiri->where('is_tabungan', false)->sum('saldo')
+                                : $kasMilikSendiri->sum('saldo');
                             $eyebrow = match (true) {
                                 $itemKey === 'dompet' => 'Total saldo sumber dana',
                                 $itemKey === 'kas' && ! $hitungTabungan => 'Total saldo kas biasa',
@@ -205,8 +213,8 @@
                             };
                             $caption = match (true) {
                                 $itemKey === 'dompet' => 'Tersebar di ' . $data->count() . ' sumber dana',
-                                $itemKey === 'kas' && ! $hitungTabungan => 'Tersebar di ' . $data->count() . ' kas (saldo tabungan dipisahkan)',
-                                default => 'Tersebar di ' . $data->count() . ' kas',
+                                $itemKey === 'kas' && ! $hitungTabungan => 'Tersebar di ' . $kasMilikSendiri->count() . ' kas (saldo tabungan dipisahkan)',
+                                default => 'Tersebar di ' . $kasMilikSendiri->count() . ' kas',
                             };
                             $hasSearch = $data->count() > 5;
                             $searchPlaceholder = $itemKey === 'kas' ? 'Cari kas...' : 'Cari sumber dana...';
@@ -267,6 +275,19 @@
                                     </button>
                                 </div>
                             @endif
+                            @if ($itemKey === 'kas' && $tampilkanToggleKolaborasi)
+                                <label
+                                    data-testid="toggle-kas-kolaborasi"
+                                    class="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-[var(--dash-bg)] px-3 py-2.5 text-sm font-medium text-slate-700 [&:is(.dark_*)]:text-slate-200"
+                                >
+                                    <span>Tampilkan kas kolaborasi milik orang lain</span>
+                                    <input
+                                        type="checkbox"
+                                        wire:model.live="tampilkanKasKolaborasi"
+                                        class="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 dark:border-gray-600 dark:bg-gray-800 dark:text-teal-500"
+                                    />
+                                </label>
+                            @endif
                             <dl class="dashboard-list mt-3">
                                 @forelse ($data as $item)
                                     @php
@@ -294,6 +315,9 @@
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <span>{{ $itemName }}</span>
                                                 <x-filament::icon icon="heroicon-o-arrow-top-right-on-square" class="size-3.5 shrink-0" aria-hidden="true" />
+                                                @if ($itemKey === 'kas' && $item->user_id !== auth()->id())
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[0.65rem] font-medium bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">Kolaborasi</span>
+                                                @endif
                                                 @if ($itemKey === 'kas' && $item->is_tabungan)
                                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[0.65rem] font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300">Tabungan</span>
                                                 @endif

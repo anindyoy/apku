@@ -12,6 +12,8 @@ class DashboardCache
 {
     private const DEPENDENCIES = [
         'kas' => ['buku_kas', 'tabungan_emas', 'users'],
+        // Bagian kas kolaborasi pada dashboard; bergantung pada akses kolaborasi pengguna.
+        'kas-kolaborasi' => ['buku_kas', 'tabungan_emas', 'share_buku', 'users'],
         // Tabel dompet sudah bernama sumber_dana; alias dipertahankan untuk kompatibilitas cache lama.
         'dompet' => ['sumber_dana'],
         'utang' => ['utang_piutang', 'utang_piutang_detail'],

@@ -6,6 +6,7 @@ use App\Filament\Concerns\HasMulaiTrialPremiumAction;
 use App\Filament\Concerns\HasTambahTransaksiAction;
 use App\Filament\Resources\TransaksiResource;
 use App\Filament\Widgets\AdminOverview;
+use App\Models\BukuKas;
 use App\Models\Transaksi;
 use App\Services\DashboardCache;
 use App\Services\PemeriksaanKeseimbanganSaldo;
@@ -32,6 +33,9 @@ class Dashboard extends BaseDashboard implements HasTable
     public ?string $filterBukuKas = null;
 
     public ?string $filterDompet = null;
+
+    // Toggle kartu kas untuk menampilkan kas kolaborasi milik pengguna lain (default nonaktif).
+    public bool $tampilkanKasKolaborasi = false;
 
     protected static ?string $navigationLabel = 'Dashboard';
 
@@ -165,13 +169,39 @@ class Dashboard extends BaseDashboard implements HasTable
             return null;
         }
 
-        return DashboardCache::remember($key, $user->id, fn () => match ($key) {
-            'kas' => $user->buku_kas()->urutanTabungan()->get(),
-            'dompet' => $user->dompet()->get(),
+        return match ($key) {
+            // Kas kolaborasi digabung di luar cache utama agar toggle tidak mengubah isi cache kas milik sendiri.
+            'kas' => $this->dataKas($user),
+            'dompet' => DashboardCache::remember($key, $user->id, fn () => $user->dompet()->get()),
             'utang', 'piutang' => $this->debtData($key),
             'langganan' => $this->langgananData($user),
             default => null,
-        });
+        };
+    }
+
+    /** Apakah pengguna menerima akses kolaborasi kas milik pengguna lain. */
+    public function menerimaKolaborasiKas(): bool
+    {
+        return auth()->user()->menerimaKolaborasiKas();
+    }
+
+    private function dataKas($user): Collection
+    {
+        $kas = DashboardCache::remember('kas', $user->id, fn () => $user->buku_kas()->urutanTabungan()->get());
+
+        if (! $this->tampilkanKasKolaborasi || ! $user->menerimaKolaborasiKas()) {
+            return $kas;
+        }
+
+        // Cache terpisah dengan dependensi share_buku agar perubahan kolaborasi langsung membatalkannya.
+        $kolaborasi = DashboardCache::remember('kas-kolaborasi', $user->id, fn () => BukuKas::query()
+            ->whereHas('shares', fn ($query) => $query->where('user_id', $user->id)->aktif())
+            ->orderBy('is_tabungan')
+            ->orderBy('nama_buku')
+            ->orderBy('id')
+            ->get());
+
+        return $kas->concat($kolaborasi)->values();
     }
 
     public function pemeriksaanSaldo(): ?array

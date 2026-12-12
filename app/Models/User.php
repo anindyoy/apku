@@ -201,6 +201,17 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return (bool) ($this->hitung_tabungan_di_total ?? true);
     }
 
+    /** Apakah pengguna menerima akses kolaborasi aktif pada kas milik pengguna lain. */
+    public function menerimaKolaborasiKas(): bool
+    {
+        return $this->isAdmin()
+            ? false
+            : ShareBuku::query()->aktif()
+                ->where('user_id', $this->id)
+                ->whereHas('buku_kas', fn ($query) => $query->where('user_id', '<>', $this->id))
+                ->exists();
+    }
+
     /** Status pemeriksaan keseimbangan saldo per pengguna (default nonaktif). */
     public function pemeriksaanSaldoAktif(): bool
     {
