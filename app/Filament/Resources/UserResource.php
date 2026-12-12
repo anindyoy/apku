@@ -79,7 +79,10 @@ class UserResource extends Resource
                 TextColumn::make('email_verified_at')
                     ->dateTime()
                     ->sortable()
-                    ->placeholder('Belum verifikasi'),
+                    ->placeholder('Belum verifikasi')
+                    ->description(fn ($record) => $record->last_login_at
+                        ? 'Login terakhir: '.$record->last_login_at->format('d M Y H:i')
+                        : 'Belum pernah login'),
 
                 TextColumn::make('type')
                     ->formatStateUsing(fn ($state) => filled($state) ? ucfirst($state) : null)

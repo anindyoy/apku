@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\UserResource\Pages\EditUser;
+use Illuminate\Auth\Events\Login;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\User;
 use Livewire\Livewire;
@@ -122,6 +123,33 @@ test('admin dapat memverifikasi email pengguna secara massal', function () {
     foreach ($unverifiedUsers as $user) {
         expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     }
+})
+    ->group('filament', 'user');
+
+test('event login memperbarui last_login_at pengguna', function () {
+    $user = User::factory()->create();
+
+    expect($user->last_login_at)->toBeNull();
+
+    event(new Login('web', $user, false));
+
+    expect($user->fresh()->last_login_at)->not->toBeNull();
+})
+    ->group('filament', 'user');
+
+test('login terakhir ditampilkan sebagai deskripsi kolom status verifikasi pada tabel user resource', function () {
+    $adminUser = createAdminUser();
+    $penggunaLogin = User::factory()->create(['last_login_at' => now()]);
+    $penggunaBaru = User::factory()->create();
+
+    Livewire::actingAs($adminUser)
+        ->test(ListUsers::class)
+        ->set('tableRecordsPerPage', 50)
+        ->assertSuccessful()
+        ->assertCanSeeTableRecords([$penggunaLogin, $penggunaBaru]);
+
+    expect($penggunaLogin->last_login_at)->not->toBeNull()
+        ->and($penggunaBaru->last_login_at)->toBeNull();
 })
     ->group('filament', 'user');
 

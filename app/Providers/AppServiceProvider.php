@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Listeners\CatatLoginTerakhir;
 use App\Services\DashboardCache;
 use Filament\Tables\Table;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         App::setLocale('id');
+
+        // Catat waktu login terakhir pengguna setiap kali berhasil login.
+        Event::listen(Login::class, CatatLoginTerakhir::class);
 
         // Arahkan tamu yang membuka halaman non-Filament ke login admin karena tidak ada route login bawaan.
         Authenticate::redirectUsing(fn (Request $request): ?string => route('filament.app.auth.login'));

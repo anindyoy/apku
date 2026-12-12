@@ -78,6 +78,8 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            // Waktu login terakhir diperbarui oleh listener event Login.
+            'last_login_at' => 'datetime',
             'masa_aktif' => 'date',
             'password' => 'hashed',
             'dashboard_settings' => 'array',

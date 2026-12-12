@@ -162,6 +162,7 @@ Fitur berikut hanya tersedia untuk admin:
 - Membuat, mengubah, dan menghapus pengguna.
 - Mengatur tipe akun dan masa aktif, dengan nilai tipe akun yang ditampilkan di UI (tabel dan form) disajikan menggunakan huruf kapital di awal.
 - Memverifikasi alamat email pengguna secara manual (individual maupun massal).
+- Melihat waktu login terakhir setiap pengguna pada daftar pengguna; nilai diperbarui otomatis oleh listener event `Login` setiap pengguna berhasil login dan ditampilkan sebagai deskripsi pada kolom status verifikasi (teks "Login terakhir: ..." atau "Belum pernah login" untuk pengguna yang belum pernah login).
 - Pada environment `local`, admin dapat memakai aksi **Masuk sebagai pengguna** di daftar pengguna untuk meninjau aplikasi sebagai akun non-admin. Aksi tidak tersedia di environment lain dan akun admin tidak dapat menjadi target.
 
 ### 11. Fitur pendukung
@@ -348,6 +349,7 @@ Fitur berikut hanya tersedia untuk admin:
 
 - Melihat daftar pengguna.
 - Melihat status verifikasi email, menyaring daftar berdasarkan status verifikasi (Terverifikasi/Belum terverifikasi), serta memverifikasi email pengguna secara manual baik melalui aksi tabel per baris maupun aksi massal (bulk action).
+- Melihat waktu login terakhir pada daftar pengguna sebagai deskripsi di kolom status verifikasi, berisi waktu yang diperbarui otomatis setiap pengguna berhasil login, atau teks **Belum pernah login** untuk pengguna yang belum pernah login.
 - Dashboard admin menjadi halaman utama setelah login dan hanya menampilkan data agregat: jumlah pengguna, jumlah akun premium aktif, jumlah pembayaran yang menunggu verifikasi, serta statistik trial (trial aktif, trial berakhir minggu ini, total trial, jumlah konversi, dan persentase konversi).
 - Daftar pengguna tidak menampilkan jumlah kas, transaksi, atau utang-piutang. Pada environment `local`, admin dapat memakai aksi **Masuk sebagai pengguna** untuk meninjau pengalaman akun non-admin; aksi tidak tersedia di environment lain.
 - Navigasi admin difokuskan pada dashboard, pengguna, operasional langganan, dan Setting. Menu transaksi, pencarian transaksi, laporan, kas, sumber dana, kategori, utang, piutang, dan Akun Saya disembunyikan untuk admin.
@@ -414,7 +416,7 @@ Fitur berikut hanya tersedia untuk admin:
 
 #### Akun dan sesi
 
-- `users`: `id`, `name`, `email` unik, `hp(100)` nullable, `penggunaan(100)` nullable, `email_verified_at` nullable, `provinsi(30)` nullable, `kota(30)` nullable, `masa_aktif` date nullable, `password`, `role(20)` default `user` (`user`, `admin`), `type` enum `reguler`/`premium` default `reguler`, `dashboard_settings` JSON nullable, `pisahkan_tipe_kategori` boolean default true, `paket_langganan_dipilih_id` FK `paket_langganans` nullable null on delete, `tabungan_emas_aktif` boolean default false, `pemeriksaan_saldo_aktif` boolean default false, `hitung_tabungan_di_total` boolean default true, `tampilkan_hitung_uang_kas` boolean default false, `rememberToken`, `timestamps`.
+- `users`: `id`, `name`, `email` unik, `hp(100)` nullable, `penggunaan(100)` nullable, `email_verified_at` nullable, `last_login_at` timestamp nullable, `provinsi(30)` nullable, `kota(30)` nullable, `masa_aktif` date nullable, `password`, `role(20)` default `user` (`user`, `admin`), `type` enum `reguler`/`premium` default `reguler`, `dashboard_settings` JSON nullable, `pisahkan_tipe_kategori` boolean default true, `paket_langganan_dipilih_id` FK `paket_langganans` nullable null on delete, `tabungan_emas_aktif` boolean default false, `pemeriksaan_saldo_aktif` boolean default false, `hitung_tabungan_di_total` boolean default true, `tampilkan_hitung_uang_kas` boolean default false, `rememberToken`, `timestamps`.
 - `password_reset_tokens`: `email` PK, `token`, `created_at` nullable.
 - `sessions`: `id` string PK, `user_id` FK users nullable cascade delete, `ip_address(45)` nullable, `user_agent` text nullable, `payload` longText, `last_activity` integer terindeks.
 - `notifications`: `id` UUID PK, `type`, `notifiable_type` + `notifiable_id` (morph), `data` text, `read_at` nullable, `timestamps`.
