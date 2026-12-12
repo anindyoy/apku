@@ -6,21 +6,24 @@
 <div
     x-data="{ open: false }"
     @keydown.escape.window="open = false"
-    class="mb-4 rounded-xl !border-yellow-300 !bg-yellow-50 p-3 text-sm !text-yellow-800 shadow-sm [&:is(.dark_*)]:!border-yellow-400 [&:is(.dark_*)]:!bg-yellow-100 [&:is(.dark_*)]:!text-yellow-900"
+    {{-- Warna kontainer: hijau saat saldo seimbang, kuning saat tidak seimbang --}}
+    class="mb-4 rounded-xl p-3 text-sm shadow-sm {{ $pemeriksaanSaldo['seimbang'] ? '!border-emerald-300 !bg-emerald-50 !text-emerald-800 [&:is(.dark_*)]:!border-emerald-400 [&:is(.dark_*)]:!bg-emerald-100 [&:is(.dark_*)]:!text-emerald-900' : '!border-yellow-300 !bg-yellow-50 !text-yellow-800 [&:is(.dark_*)]:!border-yellow-400 [&:is(.dark_*)]:!bg-yellow-100 [&:is(.dark_*)]:!text-yellow-900' }}"
     role="status" aria-live="polite"
 >
     <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="flex items-center gap-2 font-medium leading-relaxed">
             <x-filament::icon
                 :icon="$pemeriksaanSaldo['seimbang'] ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle'"
-                class="size-4 flex-shrink-0 !text-yellow-600 [&:is(.dark_*)]:!text-yellow-700"
+                {{-- Ikon ikut warna kontainer --}}
+                class="size-4 flex-shrink-0 {{ $pemeriksaanSaldo['seimbang'] ? '!text-emerald-600 [&:is(.dark_*)]:!text-emerald-700' : '!text-yellow-600 [&:is(.dark_*)]:!text-yellow-700' }}"
             />
             <span>{{ $pemeriksaanSaldo['seimbang'] ? 'Saldo kas dan sumber dana seimbang.' : 'Total saldo kas dan sumber dana tidak cocok.' }}</span>
         </p>
         <button
             type="button"
             @click="open = true"
-            class="inline-flex items-center gap-1 rounded-lg !border-yellow-400 !bg-yellow-200 px-2.5 py-1 text-xs font-medium !text-yellow-800 shadow-sm transition hover:!bg-yellow-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-500 [&:is(.dark_*)]:!border-yellow-500 [&:is(.dark_*)]:!bg-yellow-300 [&:is(.dark_*)]:!text-yellow-900 [&:is(.dark_*)]:hover:!bg-yellow-400"
+            {{-- Tombol ikut warna kontainer --}}
+            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 {{ $pemeriksaanSaldo['seimbang'] ? '!border-emerald-400 !bg-emerald-200 !text-emerald-800 hover:!bg-emerald-300 focus-visible:outline-emerald-500 [&:is(.dark_*)]:!border-emerald-500 [&:is(.dark_*)]:!bg-emerald-300 [&:is(.dark_*)]:!text-emerald-900 [&:is(.dark_*)]:hover:!bg-emerald-400' : '!border-yellow-400 !bg-yellow-200 !text-yellow-800 hover:!bg-yellow-300 focus-visible:outline-yellow-500 [&:is(.dark_*)]:!border-yellow-500 [&:is(.dark_*)]:!bg-yellow-300 [&:is(.dark_*)]:!text-yellow-900 [&:is(.dark_*)]:hover:!bg-yellow-400' }}"
             aria-haspopup="dialog"
             :aria-expanded="open"
         >
