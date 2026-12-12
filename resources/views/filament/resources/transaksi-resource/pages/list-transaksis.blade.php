@@ -12,6 +12,15 @@
                 'filter_dompet' => $filterDompet,
                 'filter_sumber_aktivitas' => $filterSumberAktivitas,
             ], fn ($value) => filled($value)));
+
+            // URL khusus untuk mode lintas bulan: filter_month=semua membuat daftar tanpa batas periode.
+            $semuaPeriodeUrl = $listUrl . '?' . http_build_query(array_filter([
+                'filter_month' => 'semua',
+                'filter_year' => $filterYear,
+                'filter_buku_kas' => $filterBukuKas,
+                'filter_dompet' => $filterDompet,
+                'filter_sumber_aktivitas' => $filterSumberAktivitas,
+            ], fn ($value) => filled($value) || $value === 'semua'));
             $filterUrl = fn(string $bukuKasId, ?string $dompetId = null, ?string $sumberAktivitas = null) => $listUrl . '?' . http_build_query(
                 array_filter([
                     'filter_month' => $filterMonth,
@@ -37,28 +46,33 @@
         <div class="grid grid-cols-2 items-center gap-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
 
             {{-- Periode --}}
+            @php $semuaPeriode = blank($filterMonth); @endphp
             <div class="col-span-2 flex items-center gap-1.5 lg:col-span-1">
-                {{-- Navigasi ke bulan sebelumnya --}}
+                {{-- Navigasi ke bulan sebelumnya: disembunyikan pada mode semua periode --}}
+                @unless($semuaPeriode)
                 <a href="{{ $this->getPreviousPeriodUrl() }}" aria-label="Bulan sebelumnya"
                     class="fi-btn fi-btn-size-sm inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-400 bg-gray-100 text-gray-800 shadow-sm transition hover:bg-gray-200 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">
                     <x-filament::icon icon="heroicon-m-chevron-left" class="h-4 w-4" />
                 </a>
+                @endunless
 
                 <div class="flex h-9 min-w-0 flex-1 items-center overflow-visible rounded-lg border border-gray-400 bg-gray-100 shadow-sm dark:border-white/10 dark:bg-white/5 lg:flex-none">
                     <x-filament::icon icon="heroicon-m-calendar-days" class="ml-2.5 h-4 w-4 shrink-0 text-gray-700 dark:text-gray-400" />
 
                     <div x-data="{ open: false }" class="relative h-full w-36">
                         <button type="button" aria-label="Bulan" aria-haspopup="menu" :aria-expanded="open.toString()" @click="open = !open" @keydown.escape="open = false" class="flex h-full w-full items-center justify-between border-0 bg-transparent py-0 pl-2 pr-2 text-sm font-semibold text-gray-950 focus:outline-none dark:text-white">
-                            <span class="truncate">{{ $bulanOptions[$filterMonth] ?? 'Bulan' }}</span>
+                            <span class="truncate">{{ $semuaPeriode ? 'Semua periode' : ($bulanOptions[$filterMonth] ?? 'Bulan') }}</span>
                             <x-filament::icon icon="heroicon-o-chevron-down" data-testid="transaction-select-chevron" class="h-4 w-4 shrink-0 text-gray-600 dark:text-gray-300" />
                         </button>
                         <div x-cloak x-show="open" @click.outside="open = false" role="menu" aria-label="Pilih bulan" class="absolute left-0 top-full z-50 mt-1 max-h-60 w-44 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                            <a role="menuitem" aria-current="{{ $semuaPeriode ? 'true' : 'false' }}" href="{{ $semuaPeriodeUrl }}" class="block px-3 py-1.5 text-sm {{ $semuaPeriode ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">Semua periode</a>
                             @foreach($bulanOptions as $value => $label)
-                                <a role="menuitem" aria-current="{{ $filterMonth === $value ? 'true' : 'false' }}" href="{{ $periodUrl($value, $filterYear) }}" class="block px-3 py-1.5 text-sm {{ $filterMonth === $value ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">{{ $label }}</a>
+                                <a role="menuitem" aria-current="{{ ! $semuaPeriode && $filterMonth === $value ? 'true' : 'false' }}" href="{{ $periodUrl($value, $filterYear) }}" class="block px-3 py-1.5 text-sm {{ ! $semuaPeriode && $filterMonth === $value ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">{{ $label }}</a>
                             @endforeach
                         </div>
                     </div>
 
+                    @unless($semuaPeriode)
                     <span class="h-4 w-px shrink-0 bg-gray-400 dark:bg-white/20"></span>
 
                     <div x-data="{ open: false }" class="relative h-full w-24">
@@ -72,13 +86,16 @@
                             @endfor
                         </div>
                     </div>
+                    @endunless
                 </div>
 
-                {{-- Navigasi ke bulan berikutnya --}}
+                {{-- Navigasi ke bulan berikutnya: disembunyikan pada mode semua periode --}}
+                @unless($semuaPeriode)
                 <a href="{{ $this->getNextPeriodUrl() }}" aria-label="Bulan berikutnya"
                     class="fi-btn fi-btn-size-sm inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-400 bg-gray-100 text-gray-800 shadow-sm transition hover:bg-gray-200 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">
                     <x-filament::icon icon="heroicon-m-chevron-right" class="h-4 w-4" />
                 </a>
+                @endunless
             </div>
 
             {{-- Sumber dana --}}

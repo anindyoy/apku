@@ -25,7 +25,48 @@ test('toolbar filter transaksi menampilkan kontrol periode buku kas dan reset', 
 
     expect($html)
         ->not->toContain('<label for="buku-kas-filter"')
-        ->toContain('id="buku-kas-filter"');
+        ->toContain('id="buku-kas-filter"')
+        ->toContain('Semua periode');
+})
+    ->group('filament', 'transaksi', 'filter-buku-kas');
+
+test('filter_month=semua menampilkan transaksi lintas bulan tanpa navigasi periode', function () {
+    $user = createRegularUserWithBukuKas();
+    $bukuKas = $user->buku_kas()->firstOrFail();
+    $kategori = Kategori::where('tipe', 'Pemasukan')->firstOrFail();
+
+    $transaksiBulanLalu = Transaksi::create([
+        'user_id' => $user->id,
+        'buku_kas_id' => $bukuKas->id,
+        'jenis' => 'Pemasukan',
+        'nominal' => 25000,
+        'tanggal' => today()->subMonth(),
+        'kategori_id' => $kategori->id,
+        'deskripsi' => 'Pemasukan bulan lalu',
+    ]);
+
+    $transaksiBulanIni = Transaksi::create([
+        'user_id' => $user->id,
+        'buku_kas_id' => $bukuKas->id,
+        'jenis' => 'Pemasukan',
+        'nominal' => 50000,
+        'tanggal' => today(),
+        'kategori_id' => $kategori->id,
+        'deskripsi' => 'Pemasukan bulan ini',
+    ]);
+
+    $html = Livewire::withQueryParams(['filter_month' => 'semua', 'filter_year' => date('Y')])
+        ->actingAs($user)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->assertCanSeeTableRecords([$transaksiBulanLalu, $transaksiBulanIni])
+        ->html();
+
+    // Navigasi sebelum/berikutnya dan pilihan tahun disembunyikan pada mode semua periode
+    expect($html)
+        ->not->toContain('aria-label="Bulan sebelumnya"')
+        ->not->toContain('aria-label="Bulan berikutnya"')
+        ->not->toContain('aria-label="Tahun"');
 })
     ->group('filament', 'transaksi', 'filter-buku-kas');
 

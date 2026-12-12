@@ -248,6 +248,7 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 - Nama kategori pada daftar transaksi selalu ditampilkan dengan huruf awal kapital.
 - Tabel transaksi menggunakan lima kolom utama; informasi pencatat ditampilkan di bawah tanggal hanya pada kas yang sedang atau pernah dikolaborasikan dengan akun lain (termasuk setelah kedaluwarsa atau dicabut, tidak termasuk tautan publik) jika pencatat bukan pengguna yang sedang login, sedangkan sumber dana ditampilkan di bawah kas. Saat filter kas atau sumber dana aktif, saldo berjalan ditampilkan di bawah nominal.
 - Filter transaksi berdasarkan bulan, tahun, kas milik pengguna yang login, dan sumber dana; kontrol menggunakan latar, teks, ikon, dan batas yang kontras pada tema terang maupun gelap. Periode, sumber dana, lalu kas dan tombol reset disusun pada baris terpisah; pilihan kas tampil tanpa label terpisah. Pilihan bulan dan tahun dibuat lebih ringkas dan chevron filter lebih jelas.
+- Opsi **Semua periode** pada pilihan bulan menampilkan transaksi lintas bulan tanpa batas periode; pilihan tahun dan navigasi periode disembunyikan saat opsi ini aktif, dan reset filter mengembalikan ke bulan berjalan.
 - Navigasi cepat ke periode sebelumnya atau berikutnya.
 - Pencarian berdasarkan deskripsi pada daftar transaksi.
 - Template XLSX dapat diunduh dari halaman transaksi sebagai acuan format data; baris contohnya memakai tanggal `YYYY-MM-DD` tanpa waktu.

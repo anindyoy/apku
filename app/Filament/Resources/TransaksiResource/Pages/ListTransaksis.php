@@ -64,7 +64,9 @@ class ListTransaksis extends ListRecords
     {
         parent::mount();
 
-        $this->filterMonth = request()->query('filter_month', date('m'));
+        // Nilai 'semua' pada parameter URL berarti daftar tanpa batas periode (lintas bulan).
+        $bulanDiminta = request()->query('filter_month', date('m'));
+        $this->filterMonth = $bulanDiminta === 'semua' ? '' : (string) $bulanDiminta;
         $this->filterYear = request()->query('filter_year', date('Y'));
         $requestedBukuKas = $filterBukuKas ?? request()->query('filter_buku_kas');
         $requestedDompet = request()->query('filter_dompet');
