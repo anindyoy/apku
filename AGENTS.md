@@ -34,6 +34,103 @@ Aturan berikut berlaku untuk seluruh pekerjaan di folder proyek ini dan semua su
 - Hindari penggunaan helper assertSee pada testing, karena kalau eror sulit dicek masalahnya.
 - Class seeder pada [`database/seeders`](database/seeders) dikecualikan dari kewajiban testing; jangan membuat file test khusus seeder dan jangan menjalankan testing untuk class seeder.
 
+## Pola Penulisan Test (Pest)
+
+Aturan di bagian ini melengkapi aturan Testing di atas. Jika ada perbedaan, aturan Testing (khususnya cara menjalankan test) yang berlaku. Tujuan merapikan test adalah keterbacaan dan kemudahan navigasi, bukan sekadar mengurangi jumlah baris.
+
+### Struktur file
+
+- Satu file test mencakup satu topik perilaku, ditempatkan di `tests/Feature/<Domain>/<Topik>Test.php`. Nama file menyebut topiknya (misalnya `HapusDompetTest`), bukan hanya nama domain.
+- Batas wajar sekitar 12 test atau 200 baris per file. Jika lebih, pecah per topik.
+- Pilih nama file yang tidak menjadi bagian (substring) dari nama file test lain, karena `--filter` mencocokkan sebagian nama dan bisa ikut menjalankan file lain, yang melanggar aturan satu file per filter.
+- Saat memecah file, jumlah test tidak boleh berkurang. Hitung `grep -c "^test(" <file>` sebelum dan sesudah, dan sebutkan jika jumlahnya bertambah karena satu test dipecah.
+- Perubahan murni pada struktur test tidak mengubah fitur, jadi tidak perlu memperbarui [`FITUR_APLIKASI.md`](FITUR_APLIKASI.md) maupun [`tutorial.json`](resources/content/tutorial.json).
+
+### Helper dan fixture
+
+- Semua helper test berada di direktori `tests/Helpers`, satu file per domain dengan nama yang sama dengan folder test-nya (misalnya `tests/Helpers/Filament.php` untuk `tests/Feature/Filament`, `tests/Helpers/Dompet.php` untuk `tests/Feature/Dompet`). File di direktori ini di-load otomatis oleh Pest, jadi tidak perlu `require_once` di `tests/Pest.php`.
+- Jangan mendefinisikan fungsi global di dalam file test, karena dua file dengan nama fungsi sama akan menyebabkan error "Cannot redeclare". Di file helper, bungkus setiap fungsi dengan `if (! function_exists('namaFungsi')) { ... }` dan awali file dengan blok komentar header seperti pada `tests/Helpers/Filament.php`.
+- Nama fungsi helper memakai bahasa Inggris dengan awalan kata kerja, konsisten dengan `tests/Helpers/Filament.php`: `create*` untuk membuat data (`createUser`, `createDompet`, `createDompetData`), `count*` untuk menghitung (`countTransaksi`), dan `set*` untuk mengubah kondisi (`setMasaAktif`). Nama entitas mengikuti nama model, dan custom expectation memakai pola `toHave*` (`toHaveSaldo`). Deskripsi test dan komentar tetap berbahasa Indonesia.
+- Periksa file di `tests/Helpers` terlebih dahulu sebelum membuat helper baru. Buat helper baru hanya jika boilerplate yang sama muncul tiga kali atau lebih. Helper yang dipakai lintas domain ditaruh di file helper yang netral, bukan disalin ke setiap domain.
+- Helper hanya menyiapkan atau membaca data. Assertion tidak disembunyikan di helper, kecuali melalui custom expectation.
+- Fixture skenario mengembalikan `compact(...)` dan di test di-destructure hanya untuk key yang dipakai:
+
+```php
+['user' => $user, 'bukuKas' => $bukuKas, 'cash' => $cash] = createDompetData();
+```
+
+- Varian skenario yang berulang dibuat sebagai fixture bernama (misalnya `createExpiredDompetData()`), bukan menyalin argumen yang sama di banyak test. Dokumentasikan nilai awal fixture lewat docblock karena assertion bergantung padanya.
+- Skenario yang butuh bentuk data berbeda disusun manual dan diberi komentar alasan tidak memakai fixture umum.
+- Data yang sengaja dibuat tanpa event atau observer harus diberi komentar alasannya.
+
+### Custom expectation
+
+- Assertion yang sama dan sering diulang dijadikan custom expectation di file helper domain terkait (`tests/Helpers/<Domain>.php`). Contoh untuk saldo, yang selalu membaca ulang dari database dan mengembalikan `$this` agar dapat dirangkai dengan `->and()`:
+
+```php
+expect()->extend('toHaveSaldo', function (int $saldo) {
+    expect($this->value->fresh()->saldo)->toBe($saldo);
+
+    return $this;
+});
+
+expect($cash)->toHaveSaldo(100000)->and($bank)->toHaveSaldo(0);
+```
+
+- Jangan menulis `->fresh()->saldo` secara manual di test. Pengecualian: model soft-deleted, gunakan `Model::withTrashed()->findOrFail($id)` lalu simpan ke variabel.
+- Jangan membuat custom expectation untuk assertion yang hanya dipakai satu atau dua kali.
+
+### Penamaan dan bentuk test
+
+- Nama test berupa kalimat deskriptif bahasa Indonesia: subjek lalu perilaku. Test penolakan menyebut hasilnya, misalnya `'... menolak ... tanpa perubahan parsial'`.
+- Satu test untuk satu perilaku. Jika satu test memuat dua skenario terpisah, pecah menjadi dua. Banyak assertion boleh selama memverifikasi satu perilaku yang sama.
+- Urutan: siapkan data, jalankan aksi, lalu assert, dipisahkan baris kosong. Panggil service langsung dengan `app(Service::class)->method(...)`.
+- Setup yang menentukan hasil assertion tetap terlihat di dalam test. Jangan disembunyikan di `beforeEach` kecuali identik di seluruh file.
+- Model yang dibaca berkali-kali setelah aksi disimpan sekali (`$keluar = $pasangan['keluar']->fresh();`), bukan memanggil `->fresh()` di setiap assertion.
+- Gunakan tanggal relatif (`today()->subDay()`, `today()->addMonth()`), bukan tanggal hardcoded.
+- Nama test dan helper bukan teks yang terlihat pengguna, sehingga istilah teknis `dompet` boleh dipertahankan sesuai pengecualian pada aturan Istilah Sumber Dana. Namun ekspektasi atas teks yang tampil ke pengguna (pesan validasi, notifikasi, label) harus memakai istilah **Sumber Dana**.
+
+### Test penolakan dan rollback
+
+- Setiap aturan akses atau validasi diuji dalam dua langkah terpisah: exception yang benar, lalu bukti tidak ada efek samping.
+
+```php
+expect(fn () => app(TransferDompetService::class)->transfer($user, $cash, $dompetKetiga, $bukuKas, 10000))
+    ->toThrow(AuthorizationException::class);
+
+expect($bank)->toHaveSaldo(0)
+    ->and($dompetKetiga)->toHaveSaldo(0)
+    ->and(countTransaksi($user))->toBe(0);
+```
+
+- Gunakan `AuthorizationException` untuk akses, kepemilikan, dan pembatasan; gunakan `ValidationException` untuk aturan data. Beri komentar singkat jika pilihannya tidak jelas dari nama test.
+- Untuk operasi multi-langkah, sertakan test bahwa kegagalan di langkah akhir membatalkan langkah awal (atomik).
+- Assert seluruh efek samping yang relevan: jumlah baris baru, saldo semua pihak, dan status `trashed()`.
+- Untuk fitur yang menyentuh data milik pengguna, sertakan test dengan data pengguna lain (dari fixture kedua) yang membuktikan aksinya ditolak dan datanya tidak berubah. Uji juga role istimewa (misalnya admin): batas yang dilonggarkan dan batas yang tetap berlaku.
+
+### Test Livewire dan Filament
+
+- Gunakan `Livewire::actingAs($user)->test(Halaman::class)->set(...)` dengan `assertCanSeeTableRecords` dan `assertCanNotSeeTableRecords`. Jangan memakai `assertSee` (lihat aturan Testing).
+- Sediakan minimal satu record yang harus tampil dan satu yang harus tersembunyi. Untuk filter gabungan, tambahkan record yang cocok sebagian agar hanya irisan penuh yang tampil.
+- Filter dari query string diuji dengan `Livewire::withQueryParams([...])`, termasuk nilai milik pengguna lain yang harus diabaikan. Nilai ID dari input filter dikirim sebagai string.
+
+### Menjalankan test hasil refaktor
+
+- Ikuti aturan Testing: setiap file yang dibuat atau diubah diuji dengan `php artisan test --filter="NamaFileTest" --parallel`, satu perintah per file. Jangan menggabungkan beberapa file dalam satu filter dan jangan menjalankan full suite di lokal.
+- Jika file dipecah menjadi beberapa file, jalankan satu perintah untuk setiap file hasil pecahan, setelah seluruh perubahan selesai.
+- Jika test tidak dapat dijalankan, nyatakan dengan jelas bahwa hasil belum diverifikasi.
+
+### Checklist sebelum selesai
+
+- Tidak ada fungsi helper yang didefinisikan di file test.
+- Tidak ada setup identik di tiga test atau lebih tanpa helper atau fixture.
+- Tidak ada `->fresh()->saldo` manual (kecuali model soft-deleted).
+- Setiap test penolakan punya assertion efek samping.
+- Setiap test memuat satu perilaku yang tercermin di namanya.
+- Jumlah test sebelum dan sesudah refaktor sudah dicek.
+- Refaktor murni tidak mengubah perilaku maupun isi assertion.
+- Tidak ada `git commit` kecuali diminta pengguna.
+
 ## Komentar Kode
 
 - Setiap catatan atau komentar pada kode, baik satu baris maupun blok, harus ditulis dalam Bahasa Indonesia.
