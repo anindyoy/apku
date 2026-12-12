@@ -120,13 +120,18 @@
                 <x-filament::icon icon="heroicon-m-book-open" class="ml-2.5 h-4 w-4 shrink-0 text-gray-700 dark:text-gray-400" />
                 <div x-data="{ open: false }" class="relative h-full min-w-0 flex-1">
                     <button id="buku-kas-filter" type="button" aria-label="Kas" aria-haspopup="menu" :aria-expanded="open.toString()" @click="open = !open" @keydown.escape="open = false" class="flex h-full w-full items-center justify-between border-0 bg-transparent py-0 pl-2 pr-2 text-left text-sm font-semibold text-gray-950 focus:outline-none dark:text-white">
-                        <span class="truncate">{{ filled($filterBukuKas) ? ($bukuKasOptions[$filterBukuKas] ?? 'Kas') : 'Semua Kas' }}</span>
+                        <span class="truncate">{{ filled($filterBukuKas) ? (($bukuKasOptions[$filterBukuKas]['label'] ?? null) ?? $bukuKasOptions[$filterBukuKas] ?? 'Kas') : 'Semua Kas' }}</span>
                         <x-filament::icon icon="heroicon-o-chevron-down" data-testid="transaction-select-chevron" class="ml-2 h-5 w-5 shrink-0 text-gray-600 dark:text-gray-300" />
                     </button>
                     <div x-cloak x-show="open" @click.outside="open = false" role="menu" aria-label="Pilih kas" class="absolute right-0 top-full z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800 lg:left-0 lg:right-auto">
                         <a role="menuitem" aria-current="{{ blank($filterBukuKas) ? 'true' : 'false' }}" href="{{ $filterUrl('') }}" class="block whitespace-nowrap px-3 py-1.5 text-sm {{ blank($filterBukuKas) ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">Semua Kas</a>
-                        @foreach($bukuKasOptions as $id => $nama)
-                            <a role="menuitem" aria-current="{{ (string) $filterBukuKas === (string) $id ? 'true' : 'false' }}" href="{{ $filterUrl((string) $id) }}" class="block whitespace-nowrap px-3 py-1.5 text-sm {{ (string) $filterBukuKas === (string) $id ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">{{ $nama }}</a>
+                        @foreach($bukuKasOptions as $id => $opsi)
+                            @php
+                                // Opsi dapat berupa label string (bentuk lama) atau array dengan keterangan kolaborasi.
+                                $label = is_array($opsi) ? $opsi['label'] : $opsi;
+                                $isKolaborasi = is_array($opsi) && $opsi['kolaborasi'];
+                            @endphp
+                            <a role="menuitem" aria-current="{{ (string) $filterBukuKas === (string) $id ? 'true' : 'false' }}" href="{{ $filterUrl((string) $id) }}" class="block whitespace-nowrap px-3 py-1.5 text-sm {{ (string) $filterBukuKas === (string) $id ? 'bg-teal-700 text-white dark:bg-teal-700' : 'text-gray-900 hover:bg-teal-700 hover:text-white dark:text-gray-100 dark:hover:bg-teal-600' }}">{{ $label }}@if ($isKolaborasi) <span class="text-xs text-sky-600 dark:text-sky-400">Kolaborasi{{ filled($opsi['owner'] ?? null) ? ' · '.$opsi['owner'] : '' }}</span>@endif</a>
                         @endforeach
                     </div>
                 </div>

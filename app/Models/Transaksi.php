@@ -433,6 +433,58 @@ class Transaksi extends Model
         }, auth()->id(), 'transfer');
     }
 
+    /**
+     * Opsi kas untuk filter daftar transaksi: kas milik sendiri lebih dulu
+     * mengikuti urutan yang sama dengan daftar kas di dashboard, lalu kas
+     * kolaborasi di paling bawah dengan keterangan kolaborasi dan nama pemilik.
+     *
+     * @return array<int, array{label: string, kolaborasi: bool, owner: ?string}>
+     */
+    public static function opsiBukuKasFilterTransaksi(): array
+    {
+        return OpsiSelectCache::ingat('buku-kas', function (): array {
+            $opsi = [];
+
+            // Kas milik sendiri mengikuti urutan yang sama dengan daftar kas di dashboard,
+            // dengan pembatasan kuota yang sama saat masa aktif kedaluwarsa.
+            $pengguna = auth()->user();
+            $kasSendiri = BukuKas::query()
+                ->where('user_id', $pengguna->id)
+                ->aktif()
+                ->when(! $pengguna->masaAktifBerlaku() && ! $pengguna->isAdmin(), fn ($query) => $query->whereKey(array_filter([
+                    $pengguna->idBukuKasUtama(),
+                    $pengguna->idBukuKasTambahanGratis(),
+                ])))
+                ->urutanTabungan()
+                ->get();
+
+            foreach ($kasSendiri as $kas) {
+                $opsi[$kas->id] = ['label' => $kas->nama_buku, 'kolaborasi' => false, 'owner' => null];
+            }
+
+            // Kas kolaborasi disusun di paling bawah dengan nama pemiliknya.
+            $kasKolaborasi = BukuKas::withoutGlobalScopes()
+                ->whereHas('shares', fn ($query) => $query->aktif()->where('user_id', auth()->id()))
+                ->where('user_id', '<>', auth()->id())
+                ->aktif()
+                ->orderBy('is_tabungan')
+                ->orderBy('nama_buku')
+                ->orderBy('id')
+                ->with('user')
+                ->get();
+
+            foreach ($kasKolaborasi as $kas) {
+                $opsi[$kas->id] = [
+                    'label' => $kas->nama_buku,
+                    'kolaborasi' => true,
+                    'owner' => $kas->user?->name,
+                ];
+            }
+
+            return $opsi;
+        }, auth()->id(), 'filter-transaksi');
+    }
+
     public static function opsiBukuKasYangDapatDikelola(): array
     {
         return OpsiSelectCache::ingat('buku-kas', fn (): array => static::batasiBukuKasYangDapatDikelola(BukuKas::query())

@@ -150,9 +150,12 @@ class ListTransaksis extends ListRecords
         ]);
     }
 
+    /**
+     * @return array<int, array{label: string, kolaborasi: bool, owner: ?string}>
+     */
     public function getBukuKasOptions(): array
     {
-        return Transaksi::opsiBukuKasTransfer();
+        return Transaksi::opsiBukuKasFilterTransaksi();
     }
 
     public function getDompetOptions(): array

@@ -419,7 +419,7 @@ test('filter buku kas - next period url mempertahankan filter', function () {
 })
     ->group('filament', 'transaksi', 'filter-buku-kas');
 
-test('filter buku kas - opsi filter hanya menampilkan kas milik sendiri, tidak kas kolaborasi', function () {
+test('filter buku kas - opsi filter menampilkan kas milik sendiri dan kas kolaborasi di paling bawah dengan keterangan', function () {
     $user = createRegularUserWithBukuKas();
     $user->buku_kas()->first()->update(['nama_buku' => 'Kas Milik Sendiri']);
     $pemilikLain = createRegularUserWithBukuKas();
@@ -452,15 +452,66 @@ test('filter buku kas - opsi filter hanya menampilkan kas milik sendiri, tidak k
     // Clear cache untuk memastikan opsi terbaru
     \App\Services\OpsiSelectCache::bersihkan('buku-kas', $user->id);
 
-    // Test melalui view HTML: dropdown Kas hanya menampilkan kas milik sendiri
+    // Struktur opsi: kas milik sendiri lebih dulu tanpa keterangan, lalu kas kolaborasi dengan nama pemilik
+    $komponen = Livewire::actingAs($user)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->call('getBukuKasOptions');
+
+    $opsi = $komponen->instance()->getBukuKasOptions();
+
+    // Kas kolaborasi diurutkan alfabetis per nama kas mengikuti urutan daftar di dashboard.
+    expect(array_keys($opsi))->toBe([
+        $bukuKasMilikSendiri->id,
+        $bukuKasEditor->id,
+        $bukuKasPemilikLain->id,
+    ])
+        ->and($opsi[$bukuKasMilikSendiri->id])->toBe(['label' => 'Kas Milik Sendiri', 'kolaborasi' => false, 'owner' => null])
+        ->and($opsi[$bukuKasPemilikLain->id]['kolaborasi'])->toBeTrue()
+        ->and($opsi[$bukuKasPemilikLain->id]['owner'])->toBe($pemilikLain->name)
+        ->and($opsi[$bukuKasEditor->id]['kolaborasi'])->toBeTrue()
+        ->and($opsi[$bukuKasEditor->id]['owner'])->toBe($pemilikLain->name);
+
+    // Dropdown Kas menampilkan keterangan kolaborasi beserta nama pemilik
     $html = Livewire::actingAs($user)
         ->test(ListTransaksis::class)
         ->assertSuccessful()
         ->html();
 
     expect($html)->toContain('Kas Milik Sendiri')
-        ->not->toContain('Kas Pemilik Lain')
-        ->not->toContain('Kas Editor');
+        ->toContain('Kolaborasi')
+        ->toContain($pemilikLain->name)
+        ->toContain('Kas Pemilik Lain')
+        ->toContain('Kas Editor');
+})
+    ->group('filament', 'transaksi', 'filter-buku-kas');
+
+test('filter buku kas - kas kolaborasi yang sudah berakhir tidak muncul di opsi filter', function () {
+    $user = createRegularUserWithBukuKas();
+    $pemilikLain = createRegularUserWithBukuKas();
+    $bukuKasPemilikLain = $pemilikLain->buku_kas()->first();
+    $bukuKasPemilikLain->update(['nama_buku' => 'Kas Kolaborasi Berakhir']);
+
+    // Kolaborasi berakhir sebelumnya
+    \App\Models\ShareBuku::create([
+        'buku_kas_id' => $bukuKasPemilikLain->id,
+        'user_id' => $user->id,
+        'invited_by_user_id' => $pemilikLain->id,
+        'privilege' => 'viewer',
+        'berlaku_mulai' => now()->subDays(2),
+        'berlaku_sampai' => now()->subDay(),
+    ]);
+
+    \App\Services\OpsiSelectCache::bersihkan('buku-kas', $user->id);
+
+    $komponen = Livewire::actingAs($user)
+        ->test(ListTransaksis::class)
+        ->assertSuccessful()
+        ->call('getBukuKasOptions');
+
+    $opsi = $komponen->instance()->getBukuKasOptions();
+
+    expect(array_key_exists($bukuKasPemilikLain->id, $opsi))->toBeFalse();
 })
     ->group('filament', 'transaksi', 'filter-buku-kas');
 

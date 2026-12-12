@@ -40,7 +40,7 @@ class OpsiSelectCache
     private static function varian(string $entitas): array
     {
         return match ($entitas) {
-            'buku-kas' => ['default', 'dapat-dikelola', 'milik-sendiri', 'transfer', 'kelola-kategori'],
+            'buku-kas' => ['default', 'dapat-dikelola', 'milik-sendiri', 'transfer', 'kelola-kategori', 'filter-transaksi'],
             // Kunci dompet dipertahankan untuk kompatibilitas test lama; entitas baru memakai sumber_dana.
             'dompet' => ['default', 'aktif', 'dapat-dikelola', 'dengan-terhapus'],
             'sumber_dana' => ['default', 'aktif', 'dapat-dikelola', 'dengan-terhapus'],
