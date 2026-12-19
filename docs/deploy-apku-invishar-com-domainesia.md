@@ -223,16 +223,24 @@ Troubleshooting cepat:
 
 ## 10. Update berikutnya
 
-Untuk update kode:
+Untuk update kode via git pull di server, gunakan script pasca-pull yang otomatis mendeteksi perubahan:
 
 ```bash
 # maintenance
 /usr/local/bin/php artisan down
-# upload file baru (jangan timpa .env)
-/usr/local/bin/php artisan migrate --force
+sh scripts/deploy-pull.sh
 /usr/local/bin/php artisan filament:optimize
 /usr/local/bin/php artisan optimize
 /usr/local/bin/php artisan up
+```
+
+Script [`scripts/deploy-pull.sh`](../scripts/deploy-pull.sh:1) menjalankan `git pull --ff-only`, lalu jika ada file `composer.json`/`composer.lock` berubah menjalankan `composer update`, dan jika ada file di `database/migrations` berubah menjalankan `php artisan migrate --force`. Path PHP bisa ditimpa dengan `PHP_BIN=/usr/bin/php sh scripts/deploy-pull.sh`.
+
+Jika update dilakukan manual tanpa script (misal upload file):
+
+```bash
+# upload file baru (jangan timpa .env)
+/usr/local/bin/php artisan migrate --force
 ```
 
 Jangan `git commit` otomatis dari server kecuali diminta. Perubahan cukup di working tree lalu deploy manual.
