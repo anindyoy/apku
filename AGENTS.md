@@ -17,6 +17,12 @@ Aturan berikut berlaku untuk seluruh pekerjaan di folder proyek ini dan semua su
 - Pertahankan struktur JSON dan penyajian tutorial yang terformat. Jika struktur atau jumlah topik berubah, sesuaikan tampilan, test tutorial, dan keterangan terkait di [`FITUR_APLIKASI.md`](FITUR_APLIKASI.md). Jalankan test tutorial yang terdampak menggunakan filter sesuai aturan Testing.
 - Source code dan test yang berlaku menjadi sumber kebenaran. Pembaruan tutorial merupakan bagian dari penyelesaian fitur, bukan pekerjaan lanjutan yang ditunda.
 
+## Mempertimbangkan Pembaruan Rangkuman Fitur
+
+- Untuk setiap fitur yang baru dibuat atau dikembangkan, pertimbangkan apakah perubahan tersebut memengaruhi cakupan, alur pengguna, hak akses, atau perilaku yang dirangkum di [`FITUR_APLIKASI.md`](FITUR_APLIKASI.md). Jika ya, perbarui file tersebut dalam pekerjaan yang sama agar rangkuman tetap sesuai implementasi terbaru.
+- Jika perubahan fitur berdampak pada penjelasan yang ditujukan pengguna akhir (fitur utama, batasan paket Reguler/Premium, harga, atau alur mulai menggunakan), pertimbangkan juga pembaruan [`RINGKASAN_FITUR_APKU.md`](RINGKASAN_FITUR_APKU.md) dalam pekerjaan yang sama agar ringkasan pengguna tetap sesuai implementasi terbaru.
+- Pertimbangan ini melengkapi aturan pada bagian Acuan Fitur Aplikasi: perubahan yang menambah, mengubah, menonaktifkan, atau menghapus fitur tetap wajib memperbarui [`FITUR_APLIKASI.md`](FITUR_APLIKASI.md), sedangkan perubahan teknis murni (refaktor, perbaikan bug tanpa perubahan perilaku, perubahan struktur test) tidak memerlukannya.
+
 ## Klarifikasi Prompt
 
 - Jika prompt pengguna belum memuat konteks yang diperlukan untuk memberikan jawaban atau menjalankan tugas secara akurat, ajukan pertanyaan klarifikasi kepada pengguna sebelum melanjutkan. Pertanyaan harus spesifik pada informasi yang masih kurang dan relevan dengan tugas.
