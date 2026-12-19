@@ -11,3 +11,7 @@ Route::get('/user', function (Request $request) {
 // API dashboard admin: dilindungi bearer token Sanctum (personal access token milik admin).
 Route::get('/admin/dashboard', [AdminDashboardApiController::class, 'ringkasan'])
     ->middleware(['auth:sanctum', 'ability:admin-dashboard']);
+
+// Daftar pengguna terdaftar: atribut ringkas, urut id desc, hanya untuk admin.
+Route::get('/admin/pengguna', [AdminDashboardApiController::class, 'pengguna'])
+    ->middleware(['auth:sanctum', 'ability:admin-dashboard']);

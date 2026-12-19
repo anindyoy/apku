@@ -98,6 +98,59 @@ resp.raise_for_status()
 print(resp.json()["data"])
 ```
 
+## Endpoint daftar pengguna terdaftar
+
+```
+GET /api/admin/pengguna
+```
+
+Autentikasi identik dengan endpoint dashboard: bearer token admin dengan ability `admin-dashboard`.
+
+### Parameter query (opsional)
+
+| Parameter | Default | Keterangan |
+|---|---|---|
+| `per_page` | 50 | Jumlah baris per halaman. |
+| `page` | 1 | Nomor halaman. |
+
+### Respons 200
+
+Data diurutkan berdasarkan `id` terbesar (terbaru) lebih dulu.
+
+```json
+{
+    "data": [
+        {
+            "id": 42,
+            "registered_at": "2026-12-16T09:00:00.000000Z",
+            "verified_at": "2026-12-17T10:30:00.000000Z",
+            "last_login_at": "2026-12-19T08:12:00.000000Z",
+            "masa_aktif": "2027-01-19"
+        }
+    ],
+    "meta": {
+        "current_page": 1,
+        "last_page": 1,
+        "per_page": 50,
+        "total": 1
+    }
+}
+```
+
+| Kolom | Keterangan |
+|---|---|
+| `id` | ID pengguna. |
+| `registered_at` | Waktu pendaftaran (`created_at`, ISO-8601 UTC). |
+| `verified_at` | Waktu verifikasi email; `null` bila belum terverifikasi. |
+| `last_login_at` | Waktu login terakhir; `null` bila belum pernah login. |
+| `masa_aktif` | Tanggal berakhirnya masa aktif langganan (Y-m-d); `null` bila tidak berlangganan. |
+
+Contoh:
+
+```bash
+curl -H "Authorization: Bearer <TOKEN>" "https://domain-anda/api/admin/pengguna?per_page=25&page=2"
+```
+
 ## Catatan respons
 
 Semua permintaan ke `/api/*` (termasuk endpoint ini) selalu memperoleh respons JSON — tanpa header `Accept: application/json` sekalipun. Redirect ke halaman login tidak pernah terjadi pada route API.
