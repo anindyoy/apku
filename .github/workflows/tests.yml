@@ -14,7 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Deteksi perubahan file PHP untuk memutuskan apakah CI perlu dijalankan
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      php: ${{ steps.filter.outputs.php }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deteksi perubahan file PHP
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            php:
+              - '**/*.php'
+              - 'composer.json'
+              - 'composer.lock'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vite.config.js'
+              - 'resources/js/**'
+              - 'resources/css/**'
+              - '.github/workflows/tests.yml'
+
   test:
+    # Lewati seluruh job test jika tidak ada file PHP yang berubah
+    needs: changes
+    if: ${{ needs.changes.outputs.php == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
