@@ -164,6 +164,7 @@ Fitur berikut hanya tersedia untuk admin:
 - Memverifikasi alamat email pengguna secara manual (individual maupun massal).
 - Melihat waktu login terakhir setiap pengguna pada daftar pengguna; nilai diperbarui otomatis oleh listener event `Login` setiap pengguna berhasil login dan ditampilkan sebagai deskripsi pada kolom status verifikasi (teks "Login terakhir: ..." atau "Belum pernah login" untuk pengguna yang belum pernah login).
 - Pada environment `local`, admin dapat memakai aksi **Masuk sebagai pengguna** di daftar pengguna untuk meninjau aplikasi sebagai akun non-admin. Aksi tidak tersedia di environment lain dan akun admin tidak dapat menjadi target.
+- API dashboard admin pada `GET /api/admin/dashboard` mengembalikan agregat statistik administrasi yang sama dengan widget Dashboard Admin (jumlah pengguna non-admin, premium aktif, langganan menunggu verifikasi, trial aktif, dan total trial). Endpoint wajib diakses dengan bearer token Sanctum (personal access token) milik admin yang memiliki ability `admin-dashboard`; token tanpa ability atau milik non-admin ditolak dengan status 403, tanpa token 401.
 
 ### 11. Fitur pendukung
 
@@ -471,6 +472,7 @@ Fitur berikut hanya tersedia untuk admin:
 #### Pengaturan dan tabel framework
 
 - `application_settings`: `key` string PK, `value` JSON, `timestamps`; dipakai untuk pengaturan global harga emas, trial, kontak admin, dan aktivasi tabungan emas. Key yang digunakan: `harga_emas` (override URL/source/timeout/cache), `trial` (`aktif` boolean default true, `durasi_hari` 1-90 default 30), `kontak` (`wa` nomor WhatsApp internasional tanpa `+`, default `628567851359` disisipkan via migration), dan `tabungan_emas` (`aktif` boolean default false untuk aktivasi fitur tabungan emas user).
+- `personal_access_tokens`: tabel bawaan Laravel Sanctum untuk token API (`tokenable` morph, `name`, `token` hash unik, `abilities` JSON, `last_used_at`, `expires_at`); dipakai autentikasi bearer token pada `GET /api/admin/dashboard`.
 - `cache`/`cache_locks`, `jobs`/`job_batches`/`failed_jobs`, `telescope_entries`/`telescope_entries_tags`/`telescope_monitoring` mengikuti bawaan Laravel/Telescope dan tidak menyimpan data bisnis.
 
 Rangkuman ini dibuat berdasarkan implementasi yang tersedia di source code proyek pada 5 September 2026. Struktur dokumentasi dipisahkan menjadi backend dan frontend pada 12 September 2026. Skema database ditambahkan pada 10 Oktober 2026.
