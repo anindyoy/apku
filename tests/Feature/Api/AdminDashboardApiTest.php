@@ -24,6 +24,13 @@ test('endpoint dashboard admin menolak permintaan tanpa bearer token', function 
         ->assertUnauthorized();
 });
 
+test('permintaan tanpa header accept tetap menerima JSON 401 alih-alih redirect login', function () {
+    // Simulasi curl tanpa Accept: application/json.
+    $this->get('/api/admin/dashboard')
+        ->assertUnauthorized()
+        ->assertHeader('Content-Type', 'application/json');
+});
+
 test('endpoint dashboard admin menolak token tanpa ability admin-dashboard', function () {
     [$admin] = adminDenganToken();
     $token = $admin->createToken('api-tanpa-ability', ['ability-lain']);

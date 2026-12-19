@@ -98,6 +98,10 @@ resp.raise_for_status()
 print(resp.json()["data"])
 ```
 
+## Catatan respons
+
+Semua permintaan ke `/api/*` (termasuk endpoint ini) selalu memperoleh respons JSON — tanpa header `Accept: application/json` sekalipun. Redirect ke halaman login tidak pernah terjadi pada route API.
+
 ## Keterangan teknis
 
 - Route: `routes/api.php`, controller `App\Http\Controllers\AdminDashboardApiController`.
