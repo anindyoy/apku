@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Redirect permanen semua akses lewat domain lama ke domain baru apku.web.id
+    RewriteCond %{HTTP_HOST} ^(www\.)?apku\.invishar\.com$ [NC]
+    RewriteRule ^ https://apku.web.id%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
