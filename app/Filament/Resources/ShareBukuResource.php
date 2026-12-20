@@ -98,8 +98,9 @@ class ShareBukuResource extends Resource
                 // Untuk record lama kembalikan id; untuk input baru kembalikan id bila terdaftar,
                 // atau email apa adanya bila belum terdaftar (akan diubah menjadi undangan di halaman create).
                 ->dehydrateStateUsing(function (?string $state, ?ShareBuku $record): ?string {
+                    // Untuk record publik (user_id kosong) kembalikan null agar tidak menulis string kosong.
                     if ($record !== null) {
-                        return (string) $record->user_id;
+                        return $record->user_id === null ? null : (string) $record->user_id;
                     }
 
                     if (blank($state)) {

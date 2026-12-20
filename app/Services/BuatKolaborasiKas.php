@@ -33,6 +33,11 @@ class BuatKolaborasiKas
             throw ValidationException::withMessages([$errorKey => 'Pengguna sudah menjadi kolaborator kas ini.']);
         }
 
+        // Link publik untuk kas yang sama tidak boleh dibuat dua kali.
+        if ($email === null && ShareBuku::query()->where('buku_kas_id', $kasId)->whereNull('user_id')->exists()) {
+            throw ValidationException::withMessages([$errorKey => 'Link publik untuk kas ini sudah tersedia.']);
+        }
+
         return true;
     }
 
