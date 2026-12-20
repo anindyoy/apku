@@ -8,6 +8,7 @@ use App\Filament\Forms\SelectKasDanSumberDana;
 use App\Filament\Resources\ShareBukuResource\Pages;
 use App\Models\BukuKas;
 use App\Models\ShareBuku;
+use App\Rules\EmailKolaboratorValid;
 use App\Models\Transaksi;
 use App\Models\User;
 use BackedEnum;
@@ -78,12 +79,14 @@ class ShareBukuResource extends Resource
                         return null;
                     }
 
-                    return User::where('email', trim($state))->exists()
+                    $terdaftar = User::where('email', trim($state))->exists();
+
+                    return $terdaftar
                         ? 'Email sudah terdaftar di aplikasi.'
-                        : 'Email belum terdaftar di aplikasi.';
+                        : 'Email belum terdaftar — akan dikirim undangan pendaftaran.';
                 })
-                ->hintColor(fn (?string $state): string => filled($state) && User::where('email', trim($state))->exists() ? 'success' : 'danger')
-                ->helperText('Kosongkan untuk membuat link publik. Siapa pun yang memiliki link dapat melihat kas tanpa login selama akses berlaku.')
+                ->hintColor(fn (?string $state): string => filled($state) && User::where('email', trim($state))->exists() ? 'success' : 'warning')
+                ->helperText('Kosongkan untuk membuat link publik. Email yang belum terdaftar akan menerima undangan pendaftaran via email.')
                 ->afterStateUpdated(function (?string $state, Set $set): void {
                     if (blank($state)) {
                         $set('privilege', 'viewer');
@@ -92,18 +95,22 @@ class ShareBukuResource extends Resource
                 ->disabled(fn (?ShareBuku $record): bool => $record !== null)
                 ->dehydrated()
                 ->mutateStateForValidationUsing(fn (?string $state): string => trim($state ?? ''))
-                ->dehydrateStateUsing(fn (?string $state, ?ShareBuku $record): ?int => $record !== null
-                    ? $record->user_id
-                    : (blank($state) ? null : User::where('email', trim($state))->firstOrFail()->id))
-                ->rules([
-                    Rule::exists('users', 'email')
-                        ->whereNot('id', auth()->id())
-                        ->whereNot('role', 'admin')
-                        ->whereNotNull('email_verified_at'),
-                ])
-                ->validationMessages([
-                    'exists' => 'Email harus terdaftar dan terverifikasi, bukan email sendiri atau admin.',
-                ])
+                // Untuk record lama kembalikan id; untuk input baru kembalikan id bila terdaftar,
+                // atau email apa adanya bila belum terdaftar (akan diubah menjadi undangan di halaman create).
+                ->dehydrateStateUsing(function (?string $state, ?ShareBuku $record): ?string {
+                    if ($record !== null) {
+                        return (string) $record->user_id;
+                    }
+
+                    if (blank($state)) {
+                        return null;
+                    }
+
+                    $pengguna = User::where('email', trim($state))->first();
+
+                    return $pengguna?->id ?? trim($state);
+                })
+                ->rules([new EmailKolaboratorValid])
                 ->nullable(),
             Select::make('privilege')
                 ->label('Hak Akses')

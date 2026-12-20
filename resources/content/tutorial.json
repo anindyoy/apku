@@ -180,13 +180,13 @@
         "title": "Berbagi kas dengan Viewer atau Editor",
         "intro": "Pemilik Premium aktif dapat memberikan akses kas kepada pengguna APKu lain. Daftar kolaborator ditampilkan sebagai card: satu kolom di ponsel, dua di layar sedang, dan tiga di layar lebar. Setiap card memuat kas, kolaborator, hak akses, status, serta tanggal Mulai dan Berlaku hingga.",
         "steps": [
-            "Buka Setting > Kolaborator Kas, pilih tambah, lalu pilih kas milik Anda.",
-            "Isi email pengguna yang sudah terdaftar dan terverifikasi. Tinggalkan input untuk memeriksa status email.",
-            "Pilih Viewer untuk melihat atau Editor untuk ikut mencatat. Tentukan Mulai Berlaku dan, bila diperlukan, Berakhir Pada setelah tanggal mulai, lalu simpan.",
-            "Kolaborator masuk dengan akunnya sendiri untuk mengakses kas bersama. Pemilik dapat mengubah peran atau mencabut akses melalui aksi pada card kolaborator."
+         "Buka Setting > Kolaborator Kas, pilih tambah, lalu pilih kas milik Anda.",
+         "Isi email pengguna yang sudah terdaftar dan terverifikasi. Email yang belum terdaftar akan menerima undangan pendaftaran via email, dan aksesnya aktif otomatis setelah orang tersebut mendaftar serta memverifikasi email. Tinggalkan input untuk memeriksa status email.",
+         "Pilih Viewer untuk melihat atau Editor untuk ikut mencatat. Tentukan Mulai Berlaku dan, bila diperlukan, Berakhir Pada setelah tanggal mulai, lalu simpan.",
+         "Kolaborator masuk dengan akunnya sendiri untuk mengakses kas bersama. Pemilik dapat mengubah peran atau mencabut akses melalui aksi pada card kolaborator."
         ],
         "example": "Berikan peran Editor kepada pasangan agar bisa mencatat belanja rumah tangga, atau Viewer kepada anggota yang hanya perlu melihat laporan.",
-        "note": "Editor memakai sumber dana sendiri dan kategori milik kas bersama, dapat mengelola kategori kas tersebut, serta hanya dapat mengubah/menghapus transaksi buatannya. Viewer hanya melihat transaksi dan laporan. Kas bersama tidak mengurangi kuota kas kolaborator. Pembuatan kolaborasi memerlukan Premium aktif; kolaborasi yang sudah ada tetap dapat dikelola atau dicabut pemilik."
+        "note": "Editor memakai sumber dana sendiri dan kategori milik kas bersama, dapat mengelola kategori kas tersebut, serta hanya dapat mengubah/menghapus transaksi buatannya. Viewer hanya melihat transaksi dan laporan. Kas bersama tidak mengurangi kuota kas kolaborator. Pembuatan kolaborasi memerlukan Premium aktif; kolaborasi yang sudah ada tetap dapat dikelola atau dicabut pemilik. Email yang belum terdaftar hanya dapat diundang sekali per kas; email sendiri, admin, atau email terdaftar yang belum memverifikasi tidak dapat diundang."
     },
     {
         "id": "kas-publik",

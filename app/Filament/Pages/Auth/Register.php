@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Http\Controllers\BeliPaketController;
+use App\Models\UndanganKolaborasi;
 use App\Models\PaketLangganan;
 use App\Rules\TurnstileToken;
 use Filament\Auth\Http\Responses\Contracts\RegistrationResponse;
@@ -14,6 +15,22 @@ use Filament\Schemas\Schema;
 
 class Register extends BaseRegister
 {
+    // Kunci session untuk token undangan kolaborasi tamu sebelum akun dibuat.
+    public const SESSION_UNDANGAN = 'undangan_kolaborasi_token';
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        // Prefill email pendaftaran dari undangan kolaborasi yang valid.
+        $token = request()->query('undangan');
+
+        if (filled($token) && $undangan = UndanganKolaborasi::cariByToken((string) $token)) {
+            session()->put(self::SESSION_UNDANGAN, $undangan->token);
+            $this->data['email'] = $undangan->email;
+        }
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema

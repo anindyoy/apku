@@ -183,13 +183,12 @@ test('share buku email menggunakan input teks dan status sesuai pendaftaran', fu
     $component->fillForm(['user_id' => $member->email])
         ->assertFormFieldExists('user_id', fn ($field): bool => $field->getHint() === 'Email sudah terdaftar di aplikasi.' && $field->getHintColor() === 'success');
     $component->fillForm(['user_id' => 'belum-terdaftar@example.com'])
-        ->assertFormFieldExists('user_id', fn ($field): bool => $field->getHint() === 'Email belum terdaftar di aplikasi.' && $field->getHintColor() === 'danger');
+        ->assertFormFieldExists('user_id', fn ($field): bool => $field->getHint() === 'Email belum terdaftar — akan dikirim undangan pendaftaran.' && $field->getHintColor() === 'warning');
 });
 
 test('share buku email menolak email yang tidak dapat menjadi kolaborator', function (string $type) {
-    $owner = createRegularUserWithBukuKas();
+    $owner = createPremiumUserWithBukuKas();
     $email = match ($type) {
-        'belum terdaftar' => 'belum-terdaftar@example.com',
         'format salah' => 'bukan-email',
         'sendiri' => $owner->email,
         'admin' => User::factory()->create(['role' => 'admin'])->email,
@@ -201,8 +200,10 @@ test('share buku email menolak email yang tidak dapat menjadi kolaborator', func
         ->callAction('create', data: ['buku_kas_id' => $kas->id, 'user_id' => $email, 'privilege' => 'viewer'])
         ->assertHasActionErrors(['user_id']);
 
+    // Email belum terdaftar kini sah sebagai undangan; kasus tersebut diuji di UndanganKolaborasiTest.
     $this->assertDatabaseMissing('share_buku', ['buku_kas_id' => $kas->id]);
-})->with(['belum terdaftar', 'format salah', 'sendiri', 'admin', 'belum verifikasi']);
+    $this->assertDatabaseCount('undangan_kolaborasi', 0);
+})->with(['format salah', 'sendiri', 'admin', 'belum verifikasi']);
 
 test('share buku email pada modal edit tetap milik kolaborator semula', function () {
     $owner = createRegularUserWithBukuKas();

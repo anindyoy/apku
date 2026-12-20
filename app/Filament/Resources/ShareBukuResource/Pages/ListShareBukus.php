@@ -5,9 +5,10 @@ namespace App\Filament\Resources\ShareBukuResource\Pages;
 use App\Filament\Resources\ShareBukuResource;
 use App\Models\ShareBuku;
 use App\Notifications\BukuDibagikan;
+use App\Services\BuatKolaborasiKas;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
-use Illuminate\Validation\ValidationException;
+use Filament\Support\Exceptions\Halt;
 
 class ListShareBukus extends ListRecords
 {
@@ -18,12 +19,10 @@ class ListShareBukus extends ListRecords
         return [
             Actions\CreateAction::make()
                 ->mutateFormDataUsing(function (array $data): array {
-                    if (ShareBuku::query()->where('buku_kas_id', $data['buku_kas_id'])->where('user_id', $data['user_id'])->exists()) {
-                        throw ValidationException::withMessages([
-                            $this->getMountedActionSchema()->getStatePath().'.user_id' => $data['user_id'] === null
-                                ? 'Link publik untuk kas ini sudah tersedia.'
-                                : 'Pengguna sudah menjadi kolaborator kas ini.',
-                        ]);
+                    // Layanan memisahkan alur kolaborator terdaftar dan undangan belum terdaftar.
+                    if (! BuatKolaborasiKas::proses($data, $this->getMountedActionSchema()->getStatePath().'.user_id')) {
+                        // Undangan tersimpan; hentikan pembuatan share_buku tanpa rollback.
+                        throw new Halt;
                     }
 
                     $data['invited_by_user_id'] = auth()->id();

@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Listeners\AktifkanUndanganKolaborasi;
 use App\Listeners\CatatLoginTerakhir;
+use Illuminate\Auth\Events\Verified;
 use App\Services\DashboardCache;
 use Filament\Tables\Table;
 use Illuminate\Auth\Events\Login;
@@ -34,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Catat waktu login terakhir pengguna setiap kali berhasil login.
         Event::listen(Login::class, CatatLoginTerakhir::class);
+
+        // Aktifkan akses kolaborasi dari undangan saat email penerima terverifikasi.
+        Event::listen(Verified::class, AktifkanUndanganKolaborasi::class);
 
         // Arahkan tamu yang membuka halaman non-Filament ke login admin karena tidak ada route login bawaan.
         Authenticate::redirectUsing(fn (Request $request): ?string => route('filament.app.auth.login'));
