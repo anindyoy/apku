@@ -6,6 +6,7 @@ use App\Listeners\AktifkanUndanganKolaborasi;
 use App\Listeners\CatatLoginTerakhir;
 use Illuminate\Auth\Events\Verified;
 use App\Services\DashboardCache;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Table;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -33,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         App::setLocale('id');
+
+        // Naikkan versi cache aset Filament agar browser memuat ulang file JS/CSS
+        // setelah rilis, bukan memakai versi lama dari cache 30 hari (immutable).
+        FilamentAsset::appVersion((string) filemtime(public_path('js/filament/filament/app.js')));
 
         // Catat waktu login terakhir pengguna setiap kali berhasil login.
         Event::listen(Login::class, CatatLoginTerakhir::class);
