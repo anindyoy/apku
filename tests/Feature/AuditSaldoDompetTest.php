@@ -5,6 +5,7 @@ use App\Filament\Resources\AuditSaldoDompetResource\Pages\ListAuditSaldoDompet;
 use App\Filament\Resources\DompetResource\Pages\ListDompet;
 use App\Filament\Resources\SumberDanaResource\Pages\ListSumberDana;
 use App\Models\AuditSaldoDompet;
+use App\Models\AuditSaldoDompetDetail;
 use App\Models\BukuKas;
 use App\Models\Kategori;
 use App\Models\SumberDana;
@@ -136,17 +137,28 @@ test('audit menolak kas nonaktif', function () {
         ->and(AuditSaldoDompet::count())->toBe(0);
 });
 
-test('transaksi penyesuaian audit tidak dapat diubah atau dihapus langsung', function () {
+test('transaksi penyesuaian audit dapat diubah dan dihapus langsung', function () {
     ['user' => $user, 'bukuKas' => $bukuKas, 'tunai' => $tunai] = buatDataAuditSaldo();
     app(AuditSaldoDompetService::class)->simpan($user, $bukuKas, now(), 'Rekonsiliasi', [
         ['dompet_id' => $tunai->id, 'saldo_aplikasi' => 500000, 'saldo_riil' => 450000],
     ]);
     $transaksi = Transaksi::whereNotNull('audit_saldo_dompet_detail_id')->firstOrFail();
+    $detailId = $transaksi->audit_saldo_dompet_detail_id;
+    $saldoKasSebelum = $bukuKas->fresh()->saldo;
 
-    expect(fn () => app(TransaksiService::class)->ubah($user, $transaksi, ['nominal' => 1]))
-        ->toThrow(ValidationException::class)
-        ->and(fn () => app(TransaksiService::class)->hapus($user, $transaksi))
-        ->toThrow(ValidationException::class);
+    // Ubah nominal: dampak saldo lama dibalik, dampak baru diterapkan
+    // (pengeluaran berkurang 50.000 menjadi 25.000, saldo kas naik 25.000).
+    $hasil = app(TransaksiService::class)->ubah($user, $transaksi, ['nominal' => 25000]);
+
+    expect((int) $hasil->nominal)->toBe(25000)
+        ->and((int) $bukuKas->fresh()->saldo)->toBe($saldoKasSebelum + 25000);
+
+    // Hapus: penyesuaian dibatalkan penuh, saldo kas kembali seperti sebelum audit
+    // (saldoKasSebelum adalah saldo setelah audit, yaitu 1.000.000 - 50.000).
+    expect(app(TransaksiService::class)->hapus($user, $hasil))->toBeTrue()
+        ->and($bukuKas->fresh()->saldo)->toBe($saldoKasSebelum + 50000)
+        ->and(AuditSaldoDompetDetail::find($detailId))->toBeNull()
+        ->and(Transaksi::whereKey($hasil->id)->exists())->toBeFalse();
 });
 
 test('pengguna dapat menjalankan audit dari halaman dompet atau daftar audit dan membuka riwayatnya', function (string $halaman) {

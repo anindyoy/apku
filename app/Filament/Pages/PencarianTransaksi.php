@@ -183,7 +183,6 @@ class PencarianTransaksi extends Page implements HasTable
 
         return $user !== null
             && ! $user->isAdmin()
-            && blank($transaksi->audit_saldo_dompet_detail_id)
             && $transaksi->user_id === $user->id
             && $transaksi->buku_kas !== null
             && $user->dapatMengelolaTransaksiPada($transaksi->buku_kas)

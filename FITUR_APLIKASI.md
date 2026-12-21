@@ -122,7 +122,7 @@ Aturan bisnis dan pemrosesan data aplikasi.
 - Selisih positif pencocokan dicatat sebagai pemasukan dan selisih negatif sebagai pengeluaran tanpa kategori pada kas yang dipilih. Transaksi ini dikenali dari relasinya ke pencocokan dan tampil dengan label **Penyesuaian Saldo** pada daftar, laporan, dan ekspor.
 - Sumber dana tanpa selisih tetap tercatat dalam riwayat pencocokan tanpa membuat transaksi penyesuaian.
 - Seluruh penyesuaian dalam satu pencocokan disimpan secara atomik dan dibatalkan jika saldo berubah selama proses pencocokan.
-- Transaksi penyesuaian saldo tidak dapat diubah atau dihapus langsung. Koreksi dilakukan melalui pencocokan baru agar jejak rekonsiliasi tetap terjaga.
+- Transaksi penyesuaian saldo dapat diubah dan dihapus langsung seperti transaksi biasa. Menghapus penyesuaian turut menghapus rincian pencocokannya dari riwayat; snapshot saldo aplikasi pada induk pencocokan tetap tersimpan. Koreksi saldo juga tetap dapat dilakukan melalui pencocokan baru.
 - Saat membuat sumber dana baru dengan saldo awal lebih dari nol, pengguna memilih cara pencatatan saldo awal: **Pemasukan baru** (saldo awal dicatat sebagai transaksi pemasukan pada kas utama dengan sumber dana baru) atau **Transfer dari sumber dana lain** (saldo awal dipindahkan dari sumber dana lain milik pengguna, menciptakan pasangan transfer sumber dana asal dan sumber dana baru). Opsi transfer hanya tersedia jika pengguna memiliki sumber dana lain yang dapat dikelola.
 - Sumber dana yang dibuat dari form transaksi maupun halaman Sumber Dana mencatat saldo awal sebagai transaksi dengan deskripsi **Sumber dana baru dibuat** untuk opsi Pemasukan baru, atau menciptakan pasangan transfer untuk opsi Transfer dari sumber dana lain.
 

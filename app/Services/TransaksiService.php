@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\JenisSumberDana;
+use App\Models\AuditSaldoDompetDetail;
 use App\Models\BukuKas;
 use App\Models\Kategori;
 use App\Models\SumberDana;
@@ -175,7 +176,6 @@ class TransaksiService
         $data = $this->normalisasiKunciLama($data);
 
         $this->pastikanDapatMengelola($user, $transaksi);
-        $this->pastikanBukanPenyesuaianSaldo($transaksi, 'diubah');
 
         $proses = function () use ($user, $transaksi, $data): Transaksi {
             $terkunci = Transaksi::withoutGlobalScopes()->whereKey($transaksi->id)->lockForUpdate()->firstOrFail();
@@ -194,7 +194,6 @@ class TransaksiService
     public function hapus(User $user, Transaksi $transaksi): bool
     {
         $this->pastikanDapatMengelola($user, $transaksi);
-        $this->pastikanBukanPenyesuaianSaldo($transaksi, 'dihapus');
 
         $proses = function () use ($user, $transaksi): bool {
             $query = $transaksi->transfer_code
@@ -207,11 +206,24 @@ class TransaksiService
                 $this->balikDampak($item);
             }
 
+            // Transaksi penyesuaian saldo: hapus bekat detail auditnya agar FK
+            // restrictOnDelete tidak menolak; snapshot riwayat pencocokan tetap ada.
+            $detailPenyesuaian = $semua
+                ->pluck('audit_saldo_dompet_detail_id')
+                ->filter()
+                ->unique();
+
             Transaksi::withoutEvents(function () use ($semua): void {
                 foreach ($semua as $item) {
                     $item->delete();
                 }
             });
+
+            if ($detailPenyesuaian->isNotEmpty()) {
+                AuditSaldoDompetDetail::withoutGlobalScopes()
+                    ->whereKey($detailPenyesuaian->all())
+                    ->delete();
+            }
 
             return true;
         };
@@ -374,15 +386,6 @@ class TransaksiService
         if ($kategori->tipe !== $jenis) {
             throw ValidationException::withMessages([
                 'kategori_id' => 'Tipe kategori tidak sesuai dengan jenis transaksi.',
-            ]);
-        }
-    }
-
-    private function pastikanBukanPenyesuaianSaldo(Transaksi $transaksi, string $aksi): void
-    {
-        if ($transaksi->audit_saldo_dompet_detail_id) {
-            throw ValidationException::withMessages([
-                'transaksi' => "Transaksi penyesuaian saldo tidak dapat {$aksi}. Lakukan pencocokan saldo baru.",
             ]);
         }
     }

@@ -130,7 +130,6 @@ class TransaksiResource extends Resource
                 ->fillForm(fn (Transaksi $record): array => Transaksi::dataFormUbah($record))
                 ->hidden(fn ($record): bool => auth()->user()->isAdmin()
                     || $record->adalahRepresentasiUtangPiutang()
-                    || filled($record->audit_saldo_dompet_detail_id)
                     || $record->user_id !== auth()->id()
                     || ! auth()->user()->dapatMengelolaTransaksiPada($record->buku_kas)
                     || ! auth()->user()->dapatMengelolaTransaksiPadaDompet($record->dompet))
@@ -140,7 +139,6 @@ class TransaksiResource extends Resource
                 ->color('danger')
                 ->hidden(fn ($record): bool => auth()->user()->isAdmin()
                     || $record->adalahRepresentasiUtangPiutang()
-                    || filled($record->audit_saldo_dompet_detail_id)
                     || $record->user_id !== auth()->id()
                     || ! auth()->user()->dapatMengelolaTransaksiPada($record->buku_kas)
                     || ! auth()->user()->dapatMengelolaTransaksiPadaDompet($record->dompet))
@@ -161,9 +159,6 @@ class TransaksiResource extends Resource
             ];
         }
 
-        if (filled($record->audit_saldo_dompet_detail_id)) {
-            return ['label' => 'Transaksi penyesuaian saldo', 'description' => 'Transaksi penyesuaian saldo tidak dapat diubah atau dihapus langsung. Lakukan pencocokan saldo baru untuk mengoreksi saldo.'];
-        }
         if ($record->user_id !== $user->id) {
             return ['label' => 'Hanya dapat dilihat', 'description' => 'Transaksi ini dicatat oleh pengguna lain. Hanya pencatat yang memiliki hak pengelolaan kas dan sumber dana yang dapat mengubah atau menghapusnya.'];
         }
