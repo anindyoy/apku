@@ -54,6 +54,7 @@ test('tipe akun di tabel dan form user resource ditampilkan dengan huruf awal ka
 
     expect($component->instance()->form->getComponent('type')->getState())->toBe('Premium');
 })
+    ->group('filament', 'user');
 
 test('admin tidak dapat mengubah email, masa aktif, tipe, dan waktu verifikasi pada halaman edit pengguna', function () {
     $adminUser = createAdminUser();
