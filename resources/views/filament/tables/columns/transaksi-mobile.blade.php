@@ -3,6 +3,11 @@
     $warna = \App\Filament\Resources\TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record);
     $jenis = $record->labelAktivitas() ?? $record->jenis;
 
+    // Label utama transfer disederhanakan: "Transfer Kas" / "Transfer Sumber Dana" agar tidak muncul "Transfer Pengeluaran".
+    if (str_starts_with($record->jenis, 'Transfer')) {
+        $jenis = $record->tipe_transfer === 'dompet' ? 'Transfer Sumber Dana' : 'Transfer Kas';
+    }
+
     $saldoKasAkhir = $record->saldo;
     $saldoSumberDanaAkhir = $record->saldo_dompet;
 
