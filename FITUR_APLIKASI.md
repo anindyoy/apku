@@ -320,7 +320,7 @@ Pengguna baru diarahkan ke form pengaturan awal 1 halaman sebelum menggunakan fi
 
 - Grup menu **Laporan** berada tepat di bawah grup **Utang Piutang** pada navigasi.
 - Laporan harian, bulanan, tahunan, atau rentang tanggal khusus.
-- Filter laporan berdasarkan kas dan sumber dana.
+- Filter laporan berdasarkan kas dan sumber dana. Secara default laporan hanya menghitung kas milik sendiri (sama seperti dashboard); pengguna yang menerima kas kolaborasi milik orang lain dapat mengaktifkan toggle **Tampilkan kas kolaborasi milik orang lain** agar kas kolaborasi ikut dihitung dan muncul pada pilihan kas.
 - Ringkasan saldo awal, total pemasukan, total pengeluaran, akumulasi, dan saldo akhir.
 - Ringkasan pemasukan dan pengeluaran per kategori beserta persentasenya, termasuk baris **Tanpa kategori** pada ringkasan, rincian, PDF, dan Excel.
 - Tab kategori yang mengelompokkan rincian transaksi pemasukan dan pengeluaran berdasarkan kategori dalam daftar yang dapat dibuka dan ditutup, dengan rincian tertutup secara default.

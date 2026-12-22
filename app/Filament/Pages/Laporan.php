@@ -52,6 +52,9 @@ class Laporan extends Page
 
     public string $dompetId = 'semua';
 
+    // Toggle laporan untuk menyertakan kas kolaborasi milik pengguna lain (default nonaktif, sama seperti dashboard).
+    public bool $tampilkanKasKolaborasi = false;
+
     public string $tabLaporan = 'umum';
 
     public bool $laporanSiap = false;
@@ -68,7 +71,24 @@ class Laporan extends Page
 
     public function getOpsiBukuKasProperty(): array
     {
-        return Transaksi::opsiBukuKasDefault();
+        // Pilihan kas mengikuti toggle: kas kolaborasi hanya muncul bila toggle aktif.
+        return $this->tampilkanKasKolaborasi
+            ? Transaksi::opsiBukuKasDefault()
+            : Transaksi::opsiBukuKasMilikSendiri();
+    }
+
+    /** Apakah pengguna menerima akses kolaborasi kas milik pengguna lain. */
+    public function menerimaKolaborasiKas(): bool
+    {
+        return auth()->user()->menerimaKolaborasiKas();
+    }
+
+    public function updatedTampilkanKasKolaborasi(bool $aktif): void
+    {
+        // Kas kolaborasi yang sedang dipilih tidak lagi tersedia saat toggle dimatikan.
+        if (! $aktif && $this->bukuKasId !== 'semua' && ! array_key_exists((int) $this->bukuKasId, Transaksi::opsiBukuKasMilikSendiri())) {
+            $this->bukuKasId = 'semua';
+        }
     }
 
     public function getOpsiSumberDanaProperty(): array
@@ -147,8 +167,8 @@ class Laporan extends Page
         $pengeluaran = $transaksiArusKas->whereIn('jenis', ['Pengeluaran', 'Transfer Pengeluaran'])->sum('nominal');
         $saldoSekarang = $this->dompetId !== 'semua'
             ? (int) Dompet::withTrashed()->whereKey($this->dompetId)->sum('saldo')
-            : (int) BukuKas::query()
-                ->when($this->bukuKasId !== 'semua', fn (Builder $q) => $q->whereKey($this->bukuKasId))
+            : (int) BukuKas::withoutGlobalScopes()
+                ->whereIn('id', $this->idBukuKasLaporan())
                 ->sum('saldo');
         $setelahMulai = (clone $query)->where('tanggal', '>=', $mulai)->get();
         $perubahanSetelahMulai = $this->perubahanSaldo($setelahMulai);
@@ -239,9 +259,42 @@ class Laporan extends Page
     private function queryTransaksi(): Builder
     {
         return Transaksi::query()
-            ->when($this->bukuKasId !== 'semua', fn (Builder $q) => $q->where('buku_kas_id', $this->bukuKasId))
+            // Laporan dibatasi kas yang dihitung agar kas kolaborasi tidak ikut secara default.
+            ->whereIn('buku_kas_id', $this->idBukuKasLaporan())
             // Kolom aktual adalah sumber_dana_id; dompetId hanya nama properti filter lama.
             ->when($this->dompetId !== 'semua', fn (Builder $q) => $q->where('sumber_dana_id', $this->dompetId));
+    }
+
+    /**
+     * Kas yang dihitung laporan: kas milik sendiri, ditambah kas kolaborasi
+     * milik pengguna lain hanya bila toggle aktif (sama seperti dashboard).
+     *
+     * @return array<int, int>
+     */
+    private function idBukuKasLaporan(): array
+    {
+        $pengguna = auth()->user();
+
+        $idMilikSendiri = BukuKas::withoutGlobalScopes()
+            ->where('user_id', $pengguna->id)
+            ->pluck('id')
+            ->all();
+
+        $idKolaborasi = $this->tampilkanKasKolaborasi && $pengguna->menerimaKolaborasiKas()
+            ? BukuKas::withoutGlobalScopes()
+                ->where('user_id', '<>', $pengguna->id)
+                ->whereHas('shares', fn (Builder $query) => $query->where('user_id', $pengguna->id)->aktif())
+                ->pluck('id')
+                ->all()
+            : [];
+
+        $idDiizinkan = [...$idMilikSendiri, ...$idKolaborasi];
+
+        if ($this->bukuKasId !== 'semua') {
+            return in_array((int) $this->bukuKasId, $idDiizinkan, true) ? [(int) $this->bukuKasId] : [];
+        }
+
+        return $idDiizinkan;
     }
 
     private function perubahanSaldo(Collection $transaksi): int
@@ -315,7 +368,7 @@ class Laporan extends Page
             'laporan' => $this->dataLaporan,
             'namaBuku' => $this->bukuKasId === 'semua'
                 ? 'Semua Kas'
-                : BukuKas::findOrFail($this->bukuKasId)->nama_buku,
+                : BukuKas::withoutGlobalScopes()->whereIn('id', $this->idBukuKasLaporan())->findOrFail($this->bukuKasId)->nama_buku,
             'namaDompet' => $this->dompetId === 'semua'
                 ? 'Semua Sumber Dana'
                 : Dompet::withTrashed()->findOrFail($this->dompetId)->nama_dompet,
