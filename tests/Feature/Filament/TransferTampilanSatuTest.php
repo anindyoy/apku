@@ -126,3 +126,21 @@ test('dashboard mobile menampilkan satu kartu untuk pasangan transfer terbaru', 
     expect($halaman->instance()->getTableRecords())->toHaveCount(2)
         ->and(substr_count($halaman->html(), 'data-transaksi-mobile'))->toBe(2);
 })->group('filament', 'transaksi', 'transfer-satu-kartu');
+
+test('baris kedua kartu transfer mobile hanya menampilkan asal tujuan tanpa mengulang jenis transaksi', function () {
+    $user = createRegularUserWithBukuKas();
+    $kasAsal = $user->buku_kas()->firstOrFail();
+    $kasTujuan = BukuKas::factory()->create(['user_id' => $user->id, 'nama_buku' => 'Kas Tujuan Baris']);
+    $dompetAsal = SumberDana::factory()->create(['user_id' => $user->id, 'nama_dompet' => 'Dana Asal Baris']);
+    $dompetTujuan = SumberDana::factory()->create(['user_id' => $user->id, 'nama_dompet' => 'Dana Tujuan Baris']);
+
+    pasanganTransferKasUntukTampilan($user, $kasAsal, $kasTujuan, 'baris-kas', 'Transfer kas baris kedua');
+    pasanganTransferSumberDanaUntukTampilan($user, $kasAsal, $dompetAsal, $dompetTujuan, 'baris-dompet', 'Transfer dana baris kedua');
+
+    $html = Livewire::actingAs($user)->test(Dashboard::class)->assertSuccessful()->html();
+
+    expect($html)->toContain('Kas Test → Kas Tujuan Baris |')
+        ->and($html)->toContain('Dana Asal Baris → Dana Tujuan Baris |')
+        ->and($html)->not->toContain('Transfer Kas:')
+        ->and($html)->not->toContain('Transfer Sumber Dana:');
+})->group('filament', 'transaksi', 'transfer-satu-kartu');
