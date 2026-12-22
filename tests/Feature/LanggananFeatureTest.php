@@ -14,6 +14,7 @@ use App\Services\BuatOrderLangganan;
 use App\Services\KonfirmasiPembayaranLangganan;
 use App\Services\SetujuiLangganan;
 use App\Services\TolakLangganan;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
@@ -370,14 +371,20 @@ test('submit order membuka invoice di tab baru dan memberi notifikasi cadangan',
     $komponen->assertJs($ekspresiJs)
         ->assertRedirect(LanggananResource::getUrl('index'));
 
-    // Ambil salinan notifikasi tanpa mengosongkan session agar assertNotified tetap dapat membaca session.
-    $notifikasi = collect(session()->get('filament.notifications', []))
-        ->firstWhere('title', 'Order langganan berhasil dibuat');
-    expect($notifikasi)->not->toBeNull();
-    $aksi = collect($notifikasi['actions'] ?? [])->firstWhere('name', 'lihatInvoice');
-    expect($aksi)->not->toBeNull()
-        ->and($aksi['url'] ?? null)->toBe($urlInvoice)
-        ->and($aksi['shouldOpenUrlInNewTab'] ?? false)->toBeTrue();
+    // Notifikasi Filament kini disimpan lewat NotificationMailbox, bukan session,
+    // jadi verifikasi memakai assertNotified dengan notifikasi yang diharapkan.
+    FilamentNotification::assertNotified(
+        FilamentNotification::make()
+            ->title('Order langganan berhasil dibuat')
+            ->body('Invoice dibuka di tab baru. Gunakan Lihat invoice jika tab tidak terbuka otomatis.')
+            ->success()
+            ->actions([
+                Action::make('lihatInvoice')
+                    ->label('Lihat invoice')
+                    ->url($urlInvoice, shouldOpenInNewTab: true)
+                    ->button(),
+            ])
+    );
 })->group('langganan', 'langganan-invoice');
 
 test('user dapat membuat order dengan label voucher berulang tanpa membuat kode di kelola kode', function () {
