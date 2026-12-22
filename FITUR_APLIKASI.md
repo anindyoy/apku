@@ -161,7 +161,7 @@ Aturan bisnis dan pemrosesan data aplikasi.
 Fitur berikut hanya tersedia untuk admin:
 
 - Membuat, mengubah, dan menghapus pengguna.
-- Mengatur tipe akun dan masa aktif, dengan nilai tipe akun yang ditampilkan di UI (tabel dan form) disajikan menggunakan huruf kapital di awal.
+- Tipe akun ditampilkan di UI (tabel dan form) menggunakan huruf kapital di awal. Pada halaman edit pengguna, email, masa aktif, tipe akun, dan waktu verifikasi email hanya ditampilkan dan tidak dapat diubah admin (dikunci juga di sisi server); nilai tersebut berubah lewat alur masing-masing, misalnya verifikasi email manual, persetujuan langganan, atau aktivasi trial. Saat membuat pengguna baru, admin tetap dapat mengisi nilai awalnya.
 - Memverifikasi alamat email pengguna secara manual (individual maupun massal).
 - Melihat waktu login terakhir setiap pengguna pada daftar pengguna; nilai diperbarui otomatis oleh listener event `Login` setiap pengguna berhasil login dan ditampilkan sebagai deskripsi pada kolom status verifikasi (teks "Login terakhir: ..." atau "Belum pernah login" untuk pengguna yang belum pernah login).
 - Pada environment `local`, admin dapat memakai aksi **Masuk sebagai pengguna** di daftar pengguna untuk meninjau aplikasi sebagai akun non-admin. Aksi tidak tersedia di environment lain dan akun admin tidak dapat menjadi target.
@@ -356,7 +356,7 @@ Fitur berikut hanya tersedia untuk admin:
 - Dashboard admin menjadi halaman utama setelah login dan hanya menampilkan data agregat: jumlah pengguna, jumlah akun premium aktif, jumlah pembayaran yang menunggu verifikasi, serta statistik trial (trial aktif, trial berakhir minggu ini, total trial, jumlah konversi, dan persentase konversi).
 - Daftar pengguna tidak menampilkan jumlah kas, transaksi, atau utang-piutang. Pada environment `local`, admin dapat memakai aksi **Masuk sebagai pengguna** untuk meninjau pengalaman akun non-admin; aksi tidak tersedia di environment lain.
 - Navigasi admin difokuskan pada dashboard, pengguna, operasional langganan, dan Setting. Menu transaksi, pencarian transaksi, laporan, kas, sumber dana, kategori, utang, piutang, dan Akun Saya disembunyikan untuk admin.
-- Admin dapat membuat, mengubah, dan menghapus pengguna serta mengatur tipe akun dan masa aktif.
+- Admin dapat membuat, mengubah, dan menghapus pengguna; pada halaman edit pengguna, email, masa aktif, tipe akun, dan waktu verifikasi email tidak dapat diubah admin.
 - Submenu **Harga Emas** (`/app/pengaturan/setting`) pada halaman Setting khusus admin menyediakan form pengaturan harga emas serta saklar aktivasi fitur tabungan emas pengguna (default inactive). Nilai default harga emas ditampilkan sebagai placeholder; kosongkan kolom dan simpan untuk kembali memakai default.
 - Submenu **General Setting** (`/app/pengaturan/general-setting`) pada halaman Setting khusus admin menyediakan form kontak admin (WhatsApp) serta saklar aktivasi fitur tabungan emas pengguna (default inactive).
 - Submenu **Pengaturan Trial** pada halaman Setting khusus admin menyediakan saklar program trial dan durasi 1-90 hari (default 30). Mematikan saklar hanya menutup pendaftaran baru tanpa mengganggu trial berjalan.

@@ -16,4 +16,14 @@ class EditUser extends EditRecord
             Actions\DeleteAction::make(),
         ];
     }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        // Kunci di sisi server: email, masa aktif, tipe akun, dan waktu
+        // verifikasi tidak boleh berubah lewat halaman edit pengguna,
+        // termasuk bila nilai form dimanipulasi dari sisi klien.
+        unset($data['email'], $data['masa_aktif'], $data['type'], $data['email_verified_at']);
+
+        return $data;
+    }
 }
