@@ -37,7 +37,7 @@ class EmailVerificationPrompt extends BaseEmailVerificationPrompt
             $komponenEkstra[] = Text::make(new HtmlString(
                 'Ada masalah verifikasi email? ' .
                 '<a href="' . e($urlWa) . '" target="_blank" rel="noopener noreferrer" ' .
-                'class="text-sm text-primary-600 hover:underline">' .
+                'class="text-sm text-primary-600 dark:text-primary-400 hover:underline font-semibold">' .
                 '💬 Hubungi admin via WhatsApp' .
                 '</a>',
             ));
