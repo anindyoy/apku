@@ -57,12 +57,8 @@
     {{-- Detail Transfer / Kategori & Tanggal --}}
     <div class="mt-1 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
         @if ($isTransfer && $transferDetail)
-            {{-- Transfer: Tampilkan tipe transfer + asal → tujuan + tanggal --}}
-            @if ($record->tipe_transfer === 'dompet')
-                Transfer Sumber Dana: {{ $transferDetail }} | {{ $tanggalFormatted }}
-            @else
-                Transfer Kas: {{ $transferDetail }} | {{ $tanggalFormatted }}
-            @endif
+            {{-- Transfer: jenis sudah tampil di baris atas, baris ini cukup asal → tujuan + tanggal --}}
+            {{ $transferDetail }} | {{ $tanggalFormatted }}
         @else
             {{-- Non-transfer: Tampilkan kategori + tanggal --}}
             <span class="font-medium text-gray-600 dark:text-gray-300">
