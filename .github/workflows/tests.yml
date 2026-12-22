@@ -2,9 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, develop, refactor/sumber-dana, feature/ganti-url-admin-ke-app]
   pull_request:
-    branches: [main, develop]
 
 permissions:
   contents: read
