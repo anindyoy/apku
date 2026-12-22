@@ -63,3 +63,45 @@ if (! function_exists('createAdminUser')) {
         ]);
     }
 }
+
+if (! function_exists('createLaporanKolaborasiData')) {
+    /**
+     * Skenario laporan dengan kas kolaborasi: kas sendiri saldo 400
+     * (pemasukan 500, pengeluaran 100 bulan ini) dan kas kolaborasi
+     * milik pengguna lain saldo 9000 (pemasukan 9000 bulan ini),
+     * dibagikan aktif kepada pengguna.
+     *
+     * @return array{user: User, kasSendiri: BukuKas, kasKolaborasi: BukuKas}
+     */
+    function createLaporanKolaborasiData(): array
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $kasSendiri = BukuKas::create(['user_id' => $user->id, 'nama_buku' => 'Kas Saya', 'saldo' => 400]);
+        $sumberDana = \App\Models\Dompet::create(['user_id' => $user->id, 'nama_dompet' => 'Cash', 'saldo' => 400, 'is_default' => true]);
+        $kategori = \App\Models\Kategori::create(['user_id' => $user->id, 'nama' => 'Gaji', 'tipe' => 'Pemasukan']);
+
+        $pemilik = User::factory()->create(['role' => 'user']);
+        $kasKolaborasi = BukuKas::create(['user_id' => $pemilik->id, 'nama_buku' => 'Kas Kolaborasi', 'saldo' => 9000]);
+        $sumberDanaPemilik = \App\Models\Dompet::create(['user_id' => $pemilik->id, 'nama_dompet' => 'Cash Pemilik', 'saldo' => 9000, 'is_default' => true]);
+        $kategoriPemilik = \App\Models\Kategori::create(['user_id' => $pemilik->id, 'nama' => 'Iuran', 'tipe' => 'Pemasukan']);
+        \App\Models\ShareBuku::factory()->create(['buku_kas_id' => $kasKolaborasi->id, 'user_id' => $user->id]);
+
+        // Transaksi dibuat tanpa event agar saldo kas tetap sesuai nilai awal skenario.
+        \App\Models\Transaksi::withoutEvents(function () use ($user, $kasSendiri, $sumberDana, $kategori, $pemilik, $kasKolaborasi, $sumberDanaPemilik, $kategoriPemilik): void {
+            \App\Models\Transaksi::create([
+                'user_id' => $user->id, 'buku_kas_id' => $kasSendiri->id, 'dompet_id' => $sumberDana->id,
+                'kategori_id' => $kategori->id, 'jenis' => 'Pemasukan', 'nominal' => 500, 'tanggal' => now(),
+            ]);
+            \App\Models\Transaksi::create([
+                'user_id' => $user->id, 'buku_kas_id' => $kasSendiri->id, 'dompet_id' => $sumberDana->id,
+                'kategori_id' => $kategori->id, 'jenis' => 'Pengeluaran', 'nominal' => 100, 'tanggal' => now(),
+            ]);
+            \App\Models\Transaksi::create([
+                'user_id' => $pemilik->id, 'buku_kas_id' => $kasKolaborasi->id, 'dompet_id' => $sumberDanaPemilik->id,
+                'kategori_id' => $kategoriPemilik->id, 'jenis' => 'Pemasukan', 'nominal' => 9000, 'tanggal' => now(),
+            ]);
+        });
+
+        return compact('user', 'kasSendiri', 'kasKolaborasi');
+    }
+}

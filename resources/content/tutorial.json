@@ -228,7 +228,7 @@
         "intro": "Grup menu Laporan berada tepat di bawah grup Utang Piutang pada navigasi. Lihat arus uang pada periode tertentu dan simpan laporan dalam PDF atau Excel.",
         "steps": [
             "Buka Laporan. Halaman dan filter tampil lebih dahulu, lalu data dimuat otomatis dengan indikator Memuat laporan... hingga selesai. Kemudian pilih harian, bulanan, tahunan, atau rentang tanggal khusus.",
-            "Tentukan filter kas dan sumber dana sesuai kebutuhan. Gunakan navigasi untuk berpindah periode dan tunggu pemrosesan selesai.",
+            "Tentukan filter kas dan sumber dana sesuai kebutuhan. Secara default laporan hanya menghitung kas milik Anda sendiri; bila Anda menerima kas kolaborasi milik orang lain, aktifkan toggle Tampilkan kas kolaborasi milik orang lain agar kas tersebut ikut dihitung. Gunakan navigasi untuk berpindah periode dan tunggu pemrosesan selesai.",
             "Baca saldo awal, pemasukan, pengeluaran, akumulasi, dan saldo akhir, lalu periksa rincian transaksi.",
             "Buka tab kategori untuk melihat pengelompokan pemasukan/pengeluaran dan persentasenya. Buka kelompok kategori untuk membaca rinciannya.",
             "Gunakan ekspor PDF untuk laporan lanskap atau Excel untuk file XLSX sesuai periode dan filter yang dipilih."

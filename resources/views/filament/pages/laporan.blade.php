@@ -11,6 +11,12 @@
                         @endforeach
                     </select>
                 </div>
+                @if ($this->menerimaKolaborasiKas())
+                    <label data-testid="toggle-kas-kolaborasi-laporan" class="laporan-filter__toggle">
+                        <span>Tampilkan kas kolaborasi milik orang lain</span>
+                        <input type="checkbox" wire:model.live="tampilkanKasKolaborasi">
+                    </label>
+                @endif
                 <div class="laporan-filter__input">
                     <select id="sumber-dana" wire:model.live="dompetId">
                         <option value="semua">Semua Sumber Dana</option>
@@ -221,6 +227,8 @@
         .laporan-filter__input { display:flex; flex-direction:column; gap:.4rem; min-width:240px; }
         .laporan-filter__export { display:flex; margin-left:auto; }
         .laporan-filter label { font-size:.8rem; font-weight:600; color:var(--gray-500); }
+        .laporan-filter__toggle { display:flex; cursor:pointer; align-items:center; gap:.6rem; padding:.55rem .75rem; border-radius:.6rem; background:var(--gray-50); }
+        .laporan-filter__toggle input { width:1rem; height:1rem; cursor:pointer; accent-color:#0f766e; }
         .laporan-filter select,.laporan-datebar input { border:1px solid var(--gray-300); border-radius:.6rem; background:white; padding:.55rem .75rem; }
         .laporan-periods { display:flex; padding:.25rem; border-radius:.75rem; background:var(--gray-100); }
         .laporan-periods button { padding:.55rem 1rem; border-radius:.55rem; font-size:.875rem; font-weight:600; transition:.2s; }
