@@ -45,13 +45,19 @@ class UserResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->placeholder('Nama lengkap'),
+                // Email, waktu verifikasi, masa aktif, dan tipe akun tidak dapat
+                // diubah admin pada halaman edit; nilai hanya ditampilkan.
+                // Penguncian sisi server ada di EditUser::mutateFormDataBeforeSave().
                 TextInput::make('email')
                     ->email()
                     ->required()
                     ->maxLength(255)
-                    ->placeholder('contoh@email.com'),
-                DatePicker::make('email_verified_at'),
-                DatePicker::make('masa_aktif'),
+                    ->placeholder('contoh@email.com')
+                    ->disabled(fn (?User $record): bool => $record !== null),
+                DatePicker::make('email_verified_at')
+                    ->disabled(fn (?User $record): bool => $record !== null),
+                DatePicker::make('masa_aktif')
+                    ->disabled(fn (?User $record): bool => $record !== null),
                 TextInput::make('password')
                     ->password()
                     ->required()
@@ -61,7 +67,8 @@ class UserResource extends Resource
                     ->required()
                     ->formatStateUsing(fn ($state) => filled($state) ? ucfirst($state) : null)
                     ->dehydrateStateUsing(fn ($state) => filled($state) ? strtolower($state) : null)
-                    ->placeholder('regular / premium / admin'),
+                    ->placeholder('regular / premium / admin')
+                    ->disabled(fn (?User $record): bool => $record !== null),
                 Toggle::make('tabungan_emas_aktif')
                     ->label('Fitur tabungan emas')
                     ->default(false),

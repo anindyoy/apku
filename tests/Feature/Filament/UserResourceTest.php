@@ -53,13 +53,39 @@ test('tipe akun di tabel dan form user resource ditampilkan dengan huruf awal ka
         ->assertSuccessful();
 
     expect($component->instance()->form->getComponent('type')->getState())->toBe('Premium');
+})
 
-    $component->set('data.type', 'Reguler')
+test('admin tidak dapat mengubah email, masa aktif, tipe, dan waktu verifikasi pada halaman edit pengguna', function () {
+    $adminUser = createAdminUser();
+    $user = User::factory()->create([
+        'email' => 'pengguna@contoh.com',
+        'type' => 'premium',
+        'masa_aktif' => today()->addMonth(),
+        'email_verified_at' => now()->subDay(),
+    ]);
+    $emailAwal = $user->email;
+    $masaAktifAwal = $user->masa_aktif->toDateString();
+    $verifikasiAwal = $user->email_verified_at->toDateTimeString();
+
+    Livewire::actingAs($adminUser)
+        ->test(EditUser::class, ['record' => $user->id])
+        ->assertSuccessful()
+        ->set('data.name', 'Nama Baru')
+        ->set('data.email', 'diubah@contoh.com')
+        ->set('data.masa_aktif', today()->addYear()->toDateString())
+        ->set('data.type', 'Reguler')
+        ->set('data.email_verified_at', today()->addYear()->toDateString())
         ->set('data.password', 'password')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($premiumUser->fresh()->type)->toBe('reguler');
+    $user->refresh();
+
+    expect($user->name)->toBe('Nama Baru')
+        ->and($user->email)->toBe($emailAwal)
+        ->and($user->masa_aktif->toDateString())->toBe($masaAktifAwal)
+        ->and($user->type)->toBe('premium')
+        ->and($user->email_verified_at->toDateTimeString())->toBe($verifikasiAwal);
 })
     ->group('filament', 'user');
 
