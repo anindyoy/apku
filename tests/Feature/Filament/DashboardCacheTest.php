@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 test('cache dashboard bertahan tiga puluh menit dan terpisah per pengguna', function () {
+    // Mulai dari tengah hari agar travel 31 menit tidak melintasi tengah malam,
+    // karena key cache memuat today()->toDateString() yang berubah saat ganti hari.
+    $this->travelTo(today()->setTime(12, 0));
     $database = Mockery::mock(DB::getFacadeRoot());
     $database->shouldReceive('transactionLevel')->andReturn(0);
     DB::swap($database);
