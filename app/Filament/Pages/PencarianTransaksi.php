@@ -95,7 +95,8 @@ class PencarianTransaksi extends Page implements HasTable
                     ->label('Kas')
                     ->searchable()
                     ->sortable()
-                    ->description(fn (Transaksi $record): string => 'Sumber dana: '.$record->labelDompetUntuk(auth()->user()))
+                    ->description(fn (Transaksi $record): string => 'Sumber dana: '.$record->labelDompetUntuk(auth()->user())
+                        .(TransaksiResource::adalahTransaksiKasKolaborasi($record) ? ' • Kas kolaborasi' : ''))
                     ->color(fn (Transaksi $record): string => TransaksiResource::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
                 TextColumn::make('kategori')
