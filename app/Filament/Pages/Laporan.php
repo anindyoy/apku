@@ -161,8 +161,8 @@ class Laporan extends Page
             ->orderBy('tanggal')
             ->get();
 
-        // Representasi Utang/Piutang tampil sebagai rincian, bukan arus kas kedua.
-        $transaksiArusKas = $transaksiPeriode->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo);
+        // Arus kas ringkasan memakai saringan yang sama dengan kategori di bawah.
+        $transaksiArusKas = $transaksiPeriode->filter(fn (Transaksi $item): bool => $this->adalahArusKas($item));
         $pemasukan = $transaksiArusKas->whereIn('jenis', ['Pemasukan', 'Transfer Pemasukan'])->sum('nominal');
         $pengeluaran = $transaksiArusKas->whereIn('jenis', ['Pengeluaran', 'Transfer Pengeluaran'])->sum('nominal');
         $saldoSekarang = $this->dompetId !== 'semua'
@@ -297,6 +297,20 @@ class Laporan extends Page
         return $idDiizinkan;
     }
 
+    /**
+     * Transaksi yang dihitung sebagai arus kas laporan: transaksi biasa yang
+     * memengaruhi saldo, ditambah riwayat hasil impor tanpa pembaruan saldo
+     * agar tetap terbaca di ringkasan dan kategori. Representasi Utang/Piutang
+     * tidak punya batch impor sehingga tetap tersaring dan tidak menjadi arus
+     * kas kedua; transfer sumber dana juga tetap tersaring seperti semula.
+     * Saldo awal/akhir tidak memakai saringan ini, jadi tidak ikut bergeser.
+     */
+    private function adalahArusKas(Transaksi $item): bool
+    {
+        return $item->tipe_transfer !== 'dompet'
+            && ($item->pengaruhi_saldo || $item->import_transaksi_id !== null);
+    }
+
     private function perubahanSaldo(Collection $transaksi): int
     {
         return (int) $transaksi
@@ -315,7 +329,7 @@ class Laporan extends Page
         $warna = $jenis === 'Pemasukan'
             ? ['#4f8f72', '#79aa91', '#a4c7b4', '#d0e3d8', '#2f6f53']
             : ['#be5b62', '#d47b80', '#e4a1a5', '#f0c5c7', '#9e4149'];
-        $ringkasan = $transaksi->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo)
+        $ringkasan = $transaksi->filter(fn (Transaksi $item): bool => $this->adalahArusKas($item))
             ->whereIn('jenis', $jenisYangDipilih)
             ->groupBy(fn (Transaksi $item): string => $item->namaKategoriLaporan())
             ->map(fn (Collection $items, string $nama) => ['nama' => $nama, 'nominal' => (int) $items->sum('nominal')])
@@ -338,7 +352,7 @@ class Laporan extends Page
             : ['Pengeluaran', 'Transfer Pengeluaran'];
 
         return $transaksi
-            ->reject(fn (Transaksi $item): bool => $item->tipe_transfer === 'dompet' || ! $item->pengaruhi_saldo)
+            ->filter(fn (Transaksi $item): bool => $this->adalahArusKas($item))
             ->whereIn('jenis', $jenisYangDipilih)
             ->groupBy(fn (Transaksi $item): string => $item->namaKategoriLaporan())
             ->map(fn (Collection $items, string $nama): array => [
