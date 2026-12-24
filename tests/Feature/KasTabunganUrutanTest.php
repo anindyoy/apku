@@ -88,8 +88,8 @@ test('dropdown opsi buku kas yang dapat dikelola menerapkan urutan tabungan', fu
     $namaKas = array_values($opsi);
 
     expect($namaKas)->toBe([
-        'Kas Harian',
-        'Kas Warung',
-        'Tabungan Liburan',
+        'Kas Harian · Rp100k',
+        'Kas Warung · Rp300k',
+        'Tabungan Liburan · Rp500k',
     ]);
 });
