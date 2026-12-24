@@ -290,3 +290,14 @@ test('laporan dengan semua dompet menjaga transfer dompet tetap netral', functio
         ->and($laporan['kategoriPemasukan'])->toBeEmpty()
         ->and($laporan['kategoriPengeluaran'])->toBeEmpty();
 });
+
+test('filter periode laporan tetap satu baris di layar sempit', function () {
+    $blade = file_get_contents(resource_path('views/filament/pages/laporan.blade.php'));
+
+    expect($blade)
+        ->toContain('.laporan-datebar { flex-wrap:nowrap;')
+        ->toContain('.laporan-datebar button { flex:none; }')
+        ->toContain('.laporan-range { flex:1 1 auto; min-width:0; flex-wrap:nowrap;')
+        ->not->toContain('.laporan-datebar { flex-wrap:wrap; }')
+        ->not->toContain('.laporan-range { flex-wrap:wrap;');
+});
