@@ -147,6 +147,14 @@
 
         <div class="mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Sumber aktivitas</div>
 
+        {{-- Toggle tampil hanya bila pengguna memiliki kas kolaborasi --}}
+        @if (collect($bukuKasOptions)->contains(fn ($opsi) => is_array($opsi) && $opsi['kolaborasi']))
+        <label class="mt-2 flex cursor-pointer select-none items-center gap-2 text-sm text-gray-700 dark:text-gray-300" wire:key="toggle-kolaborasi">
+            <x-filament::toggle wire:model.live="sembunyikanKolaborasi" />
+            <span>Sembunyikan kas kolaborasi</span>
+        </label>
+        @endif
+
         <div class="mt-1 flex h-9 max-w-xs items-center rounded-lg border border-gray-400 bg-gray-100 shadow-sm dark:border-white/10 dark:bg-white/5">
             <x-filament::icon icon="heroicon-m-queue-list" class="ml-2.5 h-4 w-4 shrink-0 text-gray-700 dark:text-gray-400" />
             <div x-data="{ open: false }" class="relative h-full min-w-0 flex-1">

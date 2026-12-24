@@ -60,6 +60,9 @@ class ListTransaksis extends ListRecords
 
     public ?string $filterSumberAktivitas = null;
 
+    // Default menyembunyikan transaksi kas kolaborasi; dapat dimatikan lewat toggle di filter.
+    public bool $sembunyikanKolaborasi = true;
+
     public function mount(?string $filterBukuKas = null, ?string $filterSumberAktivitas = null): void
     {
         parent::mount();
@@ -105,6 +108,7 @@ class ListTransaksis extends ListRecords
                         'filterBukuKas' => $this->filterBukuKas,
                         'filterDompet' => $this->filterDompet,
                         'filterSumberAktivitas' => $this->filterSumberAktivitas,
+                        'sembunyikanKolaborasi' => $this->sembunyikanKolaborasi,
                         'listUrl' => static::getUrl(),
                     ]),
                 EmbeddedTable::make(),
@@ -193,6 +197,13 @@ class ListTransaksis extends ListRecords
 
         if ($query && $this->filterSumberAktivitas === 'biasa') {
             $query->whereNull('utang_piutang_detail_id');
+        }
+
+        // Sembunyikan transaksi kas kolaborasi (kas milik orang lain yang dibagikan ke saya)
+        // kecuali pengguna memilih kas kolaborasi spesifik atau mematikan toggle.
+        if ($query && $this->sembunyikanKolaborasi && blank($this->filterBukuKas)) {
+            $query->whereDoesntHave('buku_kas.shares', fn (Builder $query): Builder => $query->aktif()->where('user_id', auth()->id()))
+                ->whereHas('buku_kas', fn (Builder $query): Builder => $query->where('user_id', auth()->id()));
         }
 
         if ($query && in_array($this->filterSumberAktivitas, ['utang', 'piutang'], true)) {

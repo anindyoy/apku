@@ -7,6 +7,7 @@ use App\Observers\TransaksiObserver;
 use App\Services\OpsiSelectCache;
 use Database\Factories\TransaksiFactory;
 use App\Models\SumberDana;
+use App\Support\RupiahSingkat;
 use App\Filament\Forms\KomponenNominal;
 use App\Filament\Forms\SelectKasDanSumberDana;
 use App\Filament\Forms\Components\DateTimePicker;
@@ -387,7 +388,11 @@ class Transaksi extends Model
     {
         return OpsiSelectCache::ingat('sumber_dana', fn (): array => SumberDana::query()
             ->aktif()
-            ->pluck('nama_dompet', 'id')
+            ->get()
+            // Saldo singkat di label agar pengguna tahu isi tiap sumber dana saat memilih.
+            ->mapWithKeys(fn (SumberDana $sumberDana): array => [
+                $sumberDana->id => $sumberDana->nama_dompet.' · '.RupiahSingkat::format($sumberDana->saldo),
+            ])
             ->all(), auth()->id(), 'aktif');
     }
 
@@ -402,7 +407,11 @@ class Transaksi extends Model
         return OpsiSelectCache::ingat('buku-kas', fn (): array => BukuKas::query()
             ->aktif()
             ->urutanTabungan()
-            ->pluck('nama_buku', 'id')
+            ->get()
+            // Saldo singkat di label agar pengguna tahu isi tiap kas saat memilih.
+            ->mapWithKeys(fn (BukuKas $kas): array => [
+                $kas->id => $kas->nama_buku.' · '.RupiahSingkat::format($kas->saldo),
+            ])
             ->all(), auth()->id());
     }
 

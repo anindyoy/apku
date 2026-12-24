@@ -87,7 +87,7 @@
             "Periksa detail hasil, lalu gunakan Ubah atau Hapus jika Anda memiliki hak pengelolaan."
         ],
         "example": "Pilih sumber dana Rekening Bank dan bulan yang diinginkan untuk menelusuri pembayaran, atau cari kata listrik pada pencarian global.",
-        "note": "Saldo berjalan tampil ketika filter kas atau sumber dana aktif pada daftar transaksi. Informasi sumber dana anggota lain pada kas bersama disamarkan."
+        "note": "Saldo berjalan tampil ketika filter kas atau sumber dana aktif pada daftar transaksi. Informasi sumber dana anggota lain pada kas bersama disamarkan. Opsi kas dan sumber dana pada form transaksi menampilkan saldo singkat di labelnya, misal Rumah Tangga · Rp50k (k=ribuan, jt=juta). Transaksi kas kolaborasi disembunyikan secara default melalui sakelar Sembunyikan kas kolaborasi pada panel filter; matikan sakelar untuk menampilkannya kembali."
     },
     {
         "id": "import",
