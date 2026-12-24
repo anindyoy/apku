@@ -23,7 +23,8 @@ test('badge kas kolaborasi tampil pada transaksi kas milik pengguna lain yang di
     ]);
 
     $html = Livewire::actingAs($user)
-        ->test(ListTransaksis::class)
+        // Kas kolaborasi disembunyikan default; matikan sakelar agar badge dapat diuji.
+        ->withQueryParams([])->test(ListTransaksis::class, ['sembunyikanKolaborasi' => false])
         ->assertCanSeeTableRecords([$transaksi])
         ->html();
 

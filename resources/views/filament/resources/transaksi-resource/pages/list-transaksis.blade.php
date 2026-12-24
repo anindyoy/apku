@@ -150,7 +150,8 @@
         {{-- Toggle tampil hanya bila pengguna memiliki kas kolaborasi --}}
         @if (collect($bukuKasOptions)->contains(fn ($opsi) => is_array($opsi) && $opsi['kolaborasi']))
         <label class="mt-2 flex cursor-pointer select-none items-center gap-2 text-sm text-gray-700 dark:text-gray-300" wire:key="toggle-kolaborasi">
-            <x-filament::toggle wire:model.live="sembunyikanKolaborasi" />
+            {{-- Checkbox native agar render blade custom tidak butuh prop state komponen Filament --}}
+            <input type="checkbox" wire:model.live="sembunyikanKolaborasi" class="h-4 w-4 rounded border-gray-400 text-primary-600 focus:ring-primary-600 dark:border-white/20 dark:bg-white/10" />
             <span>Sembunyikan kas kolaborasi</span>
         </label>
         @endif

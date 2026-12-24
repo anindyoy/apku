@@ -85,12 +85,13 @@ test('opsi buku kas default, milik sendiri, dan transfer menggunakan cache dan d
 
     expect($defaultAwal)->not->toHaveKey($bukuKas->id)
         ->and($milikSendiriAwal)->not->toHaveKey($bukuKas->id)
-        ->and($defaultSetelahTambah[$bukuKas->id])->toBe('Tabungan Liburan')
+        // Label opsi kini menyertakan saldo singkat setelah nama kas.
+        ->and($defaultSetelahTambah[$bukuKas->id])->toBe('Tabungan Liburan · Rp0')
         ->and($milikSendiriSetelahTambah[$bukuKas->id])->toBe('Tabungan Liburan');
 
     $bukuKas->update(['nama_buku' => 'Tabungan Hari Tua']);
 
-    expect(Transaksi::opsiBukuKasDefault()[$bukuKas->id])->toBe('Tabungan Hari Tua')
+    expect(Transaksi::opsiBukuKasDefault()[$bukuKas->id])->toBe('Tabungan Hari Tua · Rp0')
         ->and(Transaksi::opsiBukuKasMilikSendiri()[$bukuKas->id])->toBe('Tabungan Hari Tua');
 
     $bukuKas->delete();
@@ -109,10 +110,11 @@ test('opsi sumber dana menggunakan cache dan pembersihan mencakup alias dompet',
     $setelahTambah = Transaksi::opsiSumberDanaSumberTransfer();
 
     expect($awal)->not->toHaveKey($sumber->id)
-        ->and($setelahTambah[$sumber->id])->toBe('Bank Mandiri');
+        // Label opsi kini menyertakan saldo singkat setelah nama sumber dana.
+        ->and($setelahTambah[$sumber->id])->toBe('Bank Mandiri · Rp0');
 
     $sumber->update(['nama_dompet' => 'BSI Syariah']);
-    expect(Transaksi::opsiSumberDanaSumberTransfer()[$sumber->id])->toBe('BSI Syariah');
+    expect(Transaksi::opsiSumberDanaSumberTransfer()[$sumber->id])->toBe('BSI Syariah · Rp0');
 
     $sumber->delete();
     expect(Transaksi::opsiSumberDanaSumberTransfer())->not->toHaveKey($sumber->id);
