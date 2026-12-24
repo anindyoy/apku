@@ -45,6 +45,10 @@ class TransaksiResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            // Muat relasi kas dan pencatat sekaligus agar badge kolaborasi tidak memicu query per baris.
+            ->modifyQueryUsing(
+                fn (Builder $query) => $query->with(['buku_kas', 'user'])
+            )
             ->modifyQueryUsing(
                 fn (Builder $query) => static::queryDenganSaldo($query)
             )
@@ -193,6 +197,24 @@ class TransaksiResource extends Resource
             : null;
     }
 
+    /**
+     * Menentukan apakah transaksi berada pada kas kolaborasi dari sudut pandang pengguna yang login.
+     * Kas milik pengguna lain yang dibagikan selalu kolaborasi, siapa pun pencatatnya.
+     * Pada kas milik sendiri, transaksi kolaborasi adalah yang dicatat pengguna lain
+     * pada kas yang sedang atau pernah dikolaborasikan dengan akun lain.
+     */
+    public static function adalahTransaksiKasKolaborasi(Transaksi $record): bool
+    {
+        $kas = $record->buku_kas;
+
+        if (! $kas) {
+            return false;
+        }
+
+        return $kas->user_id !== auth()->id()
+            || ($record->user_id !== auth()->id() && $kas->pernah_dikolaborasikan);
+    }
+
     public static function transactionColumns(): array
     {
         return [
@@ -226,6 +248,8 @@ class TransaksiResource extends Resource
                 ->visibleFrom('md')
                 ->label('Kas')
                 ->getStateUsing(fn (Transaksi $record): string => str_starts_with($record->jenis, 'Transfer') ? '—' : ($record->buku_kas?->nama_buku ?? '—'))
+                // Pembeda kas kolaborasi di bawah nama kas pada tampilan desktop.
+                ->description(fn (Transaksi $record): ?string => ! str_starts_with($record->jenis, 'Transfer') && static::adalahTransaksiKasKolaborasi($record) ? 'Kas kolaborasi' : null)
                 ->color(fn (Transaksi $record): string => static::getWarnaTipeTransaksi($record->jenis, $record->tipe_transfer, $record)),
 
             TextColumn::make('sumber_dana')

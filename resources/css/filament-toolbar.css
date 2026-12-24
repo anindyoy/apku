@@ -296,3 +296,17 @@ html:not(.dark) .fi-ta-row.transaction-record--gray > .fi-ta-cell {
 .fi-ta-row.transaction-record .fi-ta-actions .fi-icon-btn {
     background-color: rgb(255 255 255 / 0.65) !important;
 }
+/* Badge pembeda transaksi kas kolaborasi: warna violet agar berbeda dari warna tipe transaksi.
+   Aturan !important diperlukan karena warna teks baris transaksi dipaksa mengikuti tipe/mode. */
+.transaction-mobile-collab-badge {
+    background-color: #ede9fe;
+    color: #5b21b6 !important;
+    border: 1px solid #c4b5fd;
+    white-space: nowrap;
+}
+
+.dark .transaction-mobile-collab-badge {
+    background-color: rgb(76 29 149 / 0.45);
+    color: #ddd6fe !important;
+    border-color: #7c3aed;
+}

@@ -41,6 +41,10 @@
         ? $record->labelSumberDanaUntuk(auth()->user())
         : '—';
     $atributKasSumberDana = 'Kas: ' . $namaKas . ' • Sumber dana: ' . $namaSumberDana;
+
+    // Pembeda transaksi pada kas kolaborasi dan keterangan pencatatnya, selaras tampilan desktop.
+    $kasKolaborasi = \App\Filament\Resources\TransaksiResource::adalahTransaksiKasKolaborasi($record);
+    $keteranganPencatat = \App\Filament\Resources\TransaksiResource::keteranganPencatat($record);
 @endphp
 
 <div
@@ -50,8 +54,19 @@
     {{-- Header --}}
     <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-            <div class="text-sm font-semibold leading-5 text-gray-900 dark:text-white">
-                {{ $jenis }}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="text-sm font-semibold leading-5 text-gray-900 dark:text-white">
+                    {{ $jenis }}
+                </span>
+                @if ($kasKolaborasi)
+                    {{-- Badge pembeda transaksi kas kolaborasi --}}
+                    <span
+                        class="transaction-mobile-collab-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-4"
+                        data-kas-kolaborasi>
+                        <x-heroicon-o-users class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        Kas kolaborasi
+                    </span>
+                @endif
             </div>
         </div>
 
@@ -81,6 +96,13 @@
     @if (! $isTransfer)
         <div class="mt-0.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
             {{ $atributKasSumberDana }}
+        </div>
+    @endif
+
+    {{-- Keterangan pencatat untuk transaksi kolaborasi yang dicatat pengguna lain --}}
+    @if ($keteranganPencatat)
+        <div class="mt-0.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+            {{ $keteranganPencatat }}
         </div>
     @endif
 
