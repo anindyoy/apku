@@ -180,6 +180,18 @@ expect($bank)->toHaveSaldo(0)
 - Direktori aplikasi di server produksi adalah `/home/invishar/apku`.
 - Untuk pemeriksaan produksi, sambungkan dengan `ssh invishar`, lalu pindah ke direktori tersebut. Jangan menjalankan perubahan kode, deploy, atau perintah yang mengubah data produksi tanpa permintaan eksplisit pengguna.
 
+## Deployment Produksi
+
+- Deploy: push ke GitHub → CI hijau (`gh run watch <id> -R anindyoy/apku`) → `ssh invishar` lalu `git pull` di `/home/invishar/apku` (auto-migrate).
+- Gotcha server: `composer.lock` dan `public/js`/`public/css` (hasil `filament:assets`) berubah di server — discard sebelum pull.
+- Domainesia LiteSpeed meng-inject Cache-Control immutable untuk file statis dan tidak bisa ditimpa via .htaccess; aset Filament memakai versi composer di query `?v=` (FilamentAsset::appVersion tidak berlaku, jangan dicoba lagi).
+- Error console `X is not defined` pasca deploy = cache browser lama, bukan bug; server sehat bila `curl '?v=<bebas>'` mengembalikan file vendor terbaru.
+- Terminal men-truncate `%{HTTP:Authorization}` — verifikasi `.htaccess` lewat `od`/base64, bukan cat biasa.
+
+## API
+
+- API memakai Sanctum; `api/*` selalu JSON. Endpoint `/api/admin/dashboard` dan `/api/admin/pengguna` dengan token `admin-dashboard` (admin only). Dokumentasi: `docs/API_DASHBOARD_ADMIN.md`.
+
 ## ClickUp
 
 - MCP ClickUp proyek ini terhubung melalui konfigurasi `.codex/config.toml` dan autentikasi OAuth pengguna.

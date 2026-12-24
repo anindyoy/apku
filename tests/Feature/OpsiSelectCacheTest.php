@@ -65,8 +65,8 @@ test('opsi transaksi memakai hasil terbaru setelah tambah ubah dan hapus', funct
     $setelahHapus = Transaksi::opsiBukuKasYangDapatDikelola();
 
     expect($awal)->not->toHaveKey($bukuKas->id)
-        ->and($setelahTambah[$bukuKas->id])->toBe('Proyek')
-        ->and($setelahUbah[$bukuKas->id])->toBe('Usaha')
+        ->and($setelahTambah[$bukuKas->id])->toBe('Proyek · Rp0')
+        ->and($setelahUbah[$bukuKas->id])->toBe('Usaha · Rp0')
         ->and($setelahHapus)->not->toHaveKey($bukuKas->id);
 });
 

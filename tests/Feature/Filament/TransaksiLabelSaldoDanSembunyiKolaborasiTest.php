@@ -56,6 +56,15 @@ test('opsi kas dan sumber dana menampilkan saldo singkat pada label', function (
     $opsiSumber = Transaksi::opsiSumberDanaSumberTransfer();
     expect($opsiSumber)->toHaveKey((string) $sumberDana->id)
         ->and($opsiSumber[$sumberDana->id])->toContain('· Rp1,2jt');
+
+    // Varian "dapat dikelola" (dipakai form Tambah transaksi) juga menampilkan saldo.
+    $opsiKasDikelola = Transaksi::opsiBukuKasYangDapatDikelola();
+    expect($opsiKasDikelola)->toHaveKey((string) $kas->id)
+        ->and($opsiKasDikelola[$kas->id])->toContain('· Rp50k');
+
+    $opsiSumberDikelola = Transaksi::opsiSumberDanaYangDapatDikelola();
+    expect($opsiSumberDikelola)->toHaveKey((string) $sumberDana->id)
+        ->and($opsiSumberDikelola[$sumberDana->id])->toContain('· Rp1,2jt');
 });
 
 test('list transaksi menyembunyikan kas kolaborasi secara default dan menampilkannya saat toggle mati', function () {
