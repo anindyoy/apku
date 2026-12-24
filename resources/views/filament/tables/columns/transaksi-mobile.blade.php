@@ -33,6 +33,14 @@
         }
     }
     $tanggalFormatted = date('d M Y, H:i', strtotime($record->tanggal));
+
+    // Atribut kas dan sumber dana hanya tampil untuk transaksi biasa.
+    // Kartu transfer cukup menampilkan asal → tujuan di baris kedua.
+    $namaKas = $record->buku_kas?->nama_buku ?? '—';
+    $namaSumberDana = $record->sumber_dana_id
+        ? $record->labelSumberDanaUntuk(auth()->user())
+        : '—';
+    $atributKasSumberDana = 'Kas: ' . $namaKas . ' • Sumber dana: ' . $namaSumberDana;
 @endphp
 
 <div
@@ -68,6 +76,13 @@
             <span>{{ $tanggalFormatted }}</span>
         @endif
     </div>
+
+    {{-- Atribut kas dan sumber dana, disembunyikan untuk transfer --}}
+    @if (! $isTransfer)
+        <div class="mt-0.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+            {{ $atributKasSumberDana }}
+        </div>
+    @endif
 
     {{-- Deskripsi --}}
     @if ($record->deskripsi)

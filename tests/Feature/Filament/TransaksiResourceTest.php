@@ -336,7 +336,7 @@ test('daftar transaksi mobile menampilkan ringkasan tanpa kolom desktop', functi
         ->html();
 
     $bukuKas = $user->buku_kas()->firstOrFail();
-    $sumberDana = $user->sumberDana()->firstOrFail();
+    $sumberDana = $transaksi->fresh()->sumberDana;
 
     expect($html)
         ->toContain('data-transaksi-mobile')
@@ -344,6 +344,7 @@ test('daftar transaksi mobile menampilkan ringkasan tanpa kolom desktop', functi
         ->toContain('transaction-mobile-summary')
         ->toContain('Rp 123.456')
         ->toContain('Tanpa kategori')
+        ->toContain('Kas: '.$bukuKas->nama_buku.' • Sumber dana: '.$sumberDana->nama_dompet)
         ->toContain('fi-ta-table-stacked-on-mobile');
 
     expect(Livewire::actingAs($user)->test(ListTransaksis::class)->instance()->getTable()->getRecordAction($transaksi))
