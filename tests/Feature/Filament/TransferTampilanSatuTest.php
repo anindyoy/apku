@@ -141,8 +141,8 @@ test('baris kedua kartu transfer mobile hanya menampilkan asal tujuan tanpa meng
 
     expect($html)->toContain('Kas Test → Kas Tujuan Baris |')
         ->and($html)->toContain('Dana Asal Baris → Dana Tujuan Baris |')
-        ->and($html)->toContain('Sumber dana: Cash')
-        ->and($html)->toContain('Kas: Kas Test')
+        ->and($html)->not->toContain('Sumber dana: Cash')
+        ->and($html)->not->toContain('Kas: Kas Test')
         ->and($html)->not->toContain('Transfer Kas:')
         ->and($html)->not->toContain('Transfer Sumber Dana:');
 })->group('filament', 'transaksi', 'transfer-satu-kartu');

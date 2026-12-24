@@ -34,40 +34,13 @@
     }
     $tanggalFormatted = date('d M Y, H:i', strtotime($record->tanggal));
 
-    // Atribut kas dan sumber dana selalu tampil di kartu mobile. Pada transfer,
-    // asal → tujuan sudah menunjukkan salah satunya, jadi baris atribut cukup
-    // melengkapi pasangannya agar tidak mengulang asal → tujuan.
+    // Atribut kas dan sumber dana hanya tampil untuk transaksi biasa.
+    // Kartu transfer cukup menampilkan asal → tujuan di baris kedua.
     $namaKas = $record->buku_kas?->nama_buku ?? '—';
     $namaSumberDana = $record->sumber_dana_id
         ? $record->labelSumberDanaUntuk(auth()->user())
         : '—';
-
-    if ($isTransfer && $record->tipe_transfer === 'dompet') {
-        $atributKasSumberDana = 'Kas: ' . $namaKas;
-    } elseif ($isTransfer) {
-        // Sumber dana sisi asal dan tujuan transfer kas dapat berbeda.
-        $pasangan = $record->transfer_code ? $record->pasanganTransfer : collect([$record]);
-        $asalTransfer = $pasangan->firstWhere('jenis', 'Transfer Pengeluaran');
-        $tujuanTransfer = $pasangan->firstWhere('jenis', 'Transfer Pemasukan');
-
-        if ($asalTransfer && $tujuanTransfer) {
-            $sumberAsal = $asalTransfer->sumber_dana_id
-                ? $asalTransfer->labelSumberDanaUntuk(auth()->user())
-                : '—';
-            $sumberTujuan = $tujuanTransfer->sumber_dana_id
-                ? $tujuanTransfer->labelSumberDanaUntuk(auth()->user())
-                : '—';
-            $detailSumberDana = $sumberAsal === $sumberTujuan
-                ? $sumberAsal
-                : $sumberAsal . ' → ' . $sumberTujuan;
-        } else {
-            $detailSumberDana = $namaSumberDana;
-        }
-
-        $atributKasSumberDana = 'Sumber dana: ' . $detailSumberDana;
-    } else {
-        $atributKasSumberDana = 'Kas: ' . $namaKas . ' • Sumber dana: ' . $namaSumberDana;
-    }
+    $atributKasSumberDana = 'Kas: ' . $namaKas . ' • Sumber dana: ' . $namaSumberDana;
 @endphp
 
 <div
@@ -104,10 +77,12 @@
         @endif
     </div>
 
-    {{-- Atribut kas dan sumber dana --}}
-    <div class="mt-0.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-        {{ $atributKasSumberDana }}
-    </div>
+    {{-- Atribut kas dan sumber dana, disembunyikan untuk transfer --}}
+    @if (! $isTransfer)
+        <div class="mt-0.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+            {{ $atributKasSumberDana }}
+        </div>
+    @endif
 
     {{-- Deskripsi --}}
     @if ($record->deskripsi)
